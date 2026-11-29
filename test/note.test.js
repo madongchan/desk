@@ -167,6 +167,45 @@ assert.deepStrictEqual(cm.map(c => [c.d, c.p, c.y, c.t]), [
 assert.deepStrictEqual([cm[0].id, cm[0].s, cm[0].git], ['git-a1b2c3d', '완료', true]);
 assert.deepStrictEqual(N.parseCommits(''), []);
 
+/* ── 공고 페이지 읽기: 주소 하나에서 받은 글을 지원처 칸으로 바꾼다 ── */
+const PAGE = '<html><head><title>[경력] 게임 클라이언트 프로그래머</title><title>사이트 이름</title>' +
+  '<meta property="og:title" content="[어느게임즈] [경력] 게임 클라이언트 프로그래머">' +
+  '<script>var x = "<dt class=\\"recruit-data-title\\">가짜</dt>";</script></head><body>' +
+  '<dl><dt class="recruit-data-title">경력</dt> <dd class="recruit-data-text">3년 이상</dd></dl>' +
+  '<dl><dt class="recruit-data-title">모집분야</dt>\n<dd class="recruit-data-text">게임개발(클라이언트), <b>게임개발(모바일)</b></dd></dl>' +
+  '<dl><dt class="recruit-data-title">마감일</dt><dd class="recruit-data-text"><p class="end-date">2026.12.05</p></dd></dl>' +
+  '<a id="goArea" href="#">서울 &gt; 서초구</a></body></html>';
+const BODY = '<html><head><title>채용공고 상세페이지</title><style>body{color:red}</style></head><body><h3>담당업무</h3>' +
+  '<p>전투 시스템&nbsp;개발 &amp; 유지보수</p><ul><li>Unity 3년 이상</li><li>C#</li></ul><br><br><br>우대: 서버 경험&#39;</body></html>';
+let jp = N.parseJobPage(PAGE, BODY);
+assert.deepStrictEqual([jp.n, jp.role, jp.d], ['어느게임즈', '[경력] 게임 클라이언트 프로그래머', '2026-12-05']);
+assert.strictEqual(jp.memo, '경력: 3년 이상 · 모집분야: 게임개발(클라이언트), 게임개발(모바일) · 마감일: 2026.12.05 · 근무지역: 서울 > 서초구');
+assert.strictEqual(jp.post, "담당업무\n전투 시스템 개발 & 유지보수\nUnity 3년 이상\nC#\n우대: 서버 경험'");   // 머리말과 꾸밈은 빼고 줄만 남긴다
+jp = N.parseJobPage(PAGE.replace('2026.12.05', '채용시 마감'), '<html><body><img src="a.png"><img src="b.png"></body></html>');
+assert.deepStrictEqual([jp.d, jp.post], [null, '']);                              // 날짜가 아니면 비운다. 그림뿐인 본문에는 글이 없다
+jp = N.parseJobPage('<html><title>제목만 있는 페이지</title></html>', '');
+assert.deepStrictEqual([jp.n, jp.role, jp.memo], ['', '제목만 있는 페이지', '']);
+assert.strictEqual(N.parseJobPage(PAGE, '<p>' + '가'.repeat(30000) + '</p>').post.length, 12000);    // 너무 긴 본문은 자른다
+assert.deepStrictEqual(N.parseJobPage(PAGE, BODY).info, { '경력': '3년 이상', '모집분야': '게임개발(클라이언트), 게임개발(모바일)', '마감일': '2026.12.05', '근무지역': '서울 > 서초구' });
+// 목록 페이지: 공고 한 줄마다 번호, 회사, 제목, 직무, 플랫폼, 근무지, 마감 표시를 뽑는다. 같은 공고가 두 번 나오면 한 번만
+const ROW = (no, title, co, duty, plat, area, dday) => '<li><div class="company"><strong>' + co + '</strong></div><div class="description">' +
+  '<a href="/Recruit/GI_Read/View?GI_No=' + no + '" onclick="GA_Application_Prdt(\'02_공고클릭\', \'Y\', \'' + title + '\', \'' + no + '\', \'' + co + '\', \'어느 채용관\', ' +
+  'IsNullOrWhiteSpace(\'' + duty + '\'), IsNullOrWhiteSpace(\'' + plat + '\'), \'없음\', IsNullOrWhiteSpace(\'' + area + '\'));" target="_blank">' + title.slice(0, 8) + '...</a>' +
+  (dday == null ? '' : ' <span class="dday">' + dday + '</span>') + '</div></li>';
+const LIST = ROW(11, '[경력] Unity 클라이언트 프로그래머', '㈜어느게임즈', '게임개발(클라이언트), 게임개발(모바일)', '모바일게임', '서울 &gt; 서초구, ', '채용시') +
+  ROW(12, '언리얼 엔진 프로그래머', '다른스튜디오', '게임개발(클라이언트)', '', '경기 &gt; 성남시 분당구, ', 'D-3') + ROW(11, '[경력] Unity 클라이언트 프로그래머', '㈜어느게임즈', 'x', 'x', 'x', '채용시') +
+  ROW(13, '마감 표시 없는 공고', '셋째회사', '', '', '', null);
+assert.deepStrictEqual(N.parseJobList(LIST), [
+  { no: '11', n: '㈜어느게임즈', role: '[경력] Unity 클라이언트 프로그래머', duty: '게임개발(클라이언트), 게임개발(모바일)', plat: '모바일게임', area: '서울 > 서초구', end: '채용시' },
+  { no: '12', n: '다른스튜디오', role: '언리얼 엔진 프로그래머', duty: '게임개발(클라이언트)', plat: '', area: '경기 > 성남시 분당구', end: 'D-3' },
+  { no: '13', n: '셋째회사', role: '마감 표시 없는 공고', duty: '', plat: '', area: '', end: '' }]);
+assert.deepStrictEqual(N.parseJobList('<html>공고 없음</html>'), []);
+// 본문에 넣은 그림의 주소를 뽑는다. https만, 겹친 것은 한 번만, 네 장까지
+assert.deepStrictEqual(N.jobImages('<img src="https://a.example/1.jpg" alt="x"><IMG class="k" src=\'//b.example/2.png\'><img src="http://c.example/3.jpg"><img src="https://a.example/1.jpg"><img src="/rel.png">'),
+  ['https://a.example/1.jpg', 'https://b.example/2.png']);
+assert.strictEqual(N.jobImages([1, 2, 3, 4, 5, 6].map(i => '<img src="https://a.example/' + i + '.jpg">').join('')).length, 4);
+assert.deepStrictEqual(N.jobImages(''), []);
+
 /* ── 볼트 목록 만들기(PC 프로그램): 노트 글에서 프로젝트, 시스템, 날짜, 요약, 그림 위치를 뽑는다 ── */
 const { describe } = require('../tools/sync-vault.js');
 const IMGS = { '구조.svg': 'entities/게임/저장/Docs/구조.svg', '화면.png': 'entities/게임/저장/화면.png' };
@@ -178,6 +217,19 @@ assert.deepStrictEqual(nt.heads, ['원인', '수정']);
 assert.deepStrictEqual(nt.imgs, ['entities/게임/저장/Docs/구조.svg', 'entities/게임/저장/화면.png']);     // 못 찾은 그림과 겹친 그림은 뺀다
 nt = describe('career/2026-10-01 게임 — 종료 멈춤.md', '---\nproject: 게임\n---\n한 줄 요약이다.\n\n## Problem\n', {});
 assert.deepStrictEqual([nt.p, nt.s, nt.t, nt.d, nt.sum], ['게임', 'career', '종료 멈춤', '2026-10-01', '한 줄 요약이다.']);
+// 전체 경로로 적은 그림은 이름이 같은 다른 그림이 아니라 그 파일을 잡는다
+nt = describe('entities/게임/시험/2026-11-25 시험.md', '![[entities/게임/시험/가/01_a.png]]\n', { '01_a.png': 'entities/게임/시험/나/01_a.png', 'entities/게임/시험/가/01_a.png': 'entities/게임/시험/가/01_a.png' });
+assert.deepStrictEqual(nt.imgs, ['entities/게임/시험/가/01_a.png']);
+// 문서 탭: 링크 이름 뽑기와 경로 풀기
+const { wikiRefs, resolver } = require('../tools/sync-vault.js');
+assert.deepStrictEqual(wikiRefs('[[가]] [[나|별칭]] ![[그림.png|300]] [[다#절]] [[가]] [[라^블록]] `[[코드]]`'), ['가', '나', '그림.png', '다', '라', '코드']);
+const rs = resolver(['entities/게임/가.md', '가.md', 'entities/게임/Docs/그림.png', 'career/나.md']);
+assert.deepStrictEqual(['가', 'entities/게임/가', '나', 'NA'.toLowerCase(), '그림.png', '없는 것'].map(rs), ['가.md', 'entities/게임/가.md', 'career/나.md', null, 'entities/게임/Docs/그림.png', null]);
+// 볼트 감시: 노트와 그림만, 데이터 폴더·숨김 폴더·graphify-out은 거른다(데이터 폴더를 안 거르면 목록을 쓸 때마다 다시 돈다)
+const { skip } = require('../tools/watch-vault.js');
+[['entities\\wpc\\a.md', false], ['entities\\wpc\\Diagrams\\56-x.svg', false], ['log.md', false], ['desk\\작업 목록.json', true], ['desk\\할 일.md', true],
+  ['.obsidian\\workspace.json', true], ['entities\\.git\\x.md', true], ['graphify-out\\a.md', true], ['entities\\a.tmp', true]]
+  .forEach(([n, want]) => assert.strictEqual(skip(n, 'desk'), want, n));
 nt = describe('entities/도구/메모 (2026-09-02).md', '글\n', {});
 assert.deepStrictEqual([nt.p, nt.s, nt.t, nt.d], ['도구', '', '메모 (2026-09-02)', '2026-09-02']);
 

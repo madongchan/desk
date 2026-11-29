@@ -237,6 +237,37 @@ assert.deepStrictEqual(r.data.docs.map(d => [d.t, d.job]), [['이력서', [jid]]
 assert.deepStrictEqual(post('trash', { kind: 'job', id: jid }).data, { id: jid });
 assert.deepStrictEqual(post('load', {}).data.jobs, []);
 
+// 카테고리: 처음엔 빈 목록. 만들고 즐겨찾기를 켜고 끄면 카테고리.md에 그 줄만 적힌다
+assert.deepStrictEqual(post('load', {}).data.cats, []);
+r = post('add', { kind: 'cat', fields: { n: '공부', fav: true } });
+assert.deepStrictEqual([r.data.n, r.data.fav], ['공부', true]);
+assert.match(text('카테고리.md'), /^- \[ \] 공부 \^[a-z0-9]{6}\n {4}즐겨찾기:: true\n$/);
+post('update', { kind: 'cat', id: r.data.id, fields: { fav: false } });
+assert.deepStrictEqual(post('load', {}).data.cats.map(c => [c.n, c.fav]), [['공부', null]]);
+assert.ok(!text('카테고리.md').includes('즐겨찾기'));
+assert.match(post('add', { kind: 'cat', fields: { n: '이상한', color: 'x' } }).error, /알 수 없는 항목/);
+// 카테고리 순서: 화면에서 끌어 옮긴 순서를 숫자로 적는다
+post('update', { kind: 'cat', id: r.data.id, fields: { o: 2 } });
+assert.deepStrictEqual(post('load', {}).data.cats.map(c => [c.n, c.o]), [['공부', 2]]);
+assert.match(text('카테고리.md'), / {4}순서:: 2\n/);
+// 카테고리 지우기: 노트에서 빼서 휴지통으로 옮긴다
+assert.strictEqual(post('trash', { kind: 'cat', id: r.data.id }).ok, true);
+assert.deepStrictEqual(post('load', {}).data.cats, []);
+assert.match(text('휴지통.md'), /카테고리\.md에서 지움 %%\n- \[ \] 공부 \^/);
+// 같은 이름은 두 번 적지 않는다. 이미 있으면 있는 것을 돌려준다(저장이 겹쳐 두 번 청해도 하나만 남게)
+const c1 = post('add', { kind: 'cat', fields: { n: '겹침', o: 3 } }).data, c2 = post('add', { kind: 'cat', fields: { n: '겹침', o: 4 } }).data;
+assert.strictEqual(c1.id, c2.id);
+assert.strictEqual((text('카테고리.md').match(/겹침/g) || []).length, 1);
+// 카테고리 지우기는 한 번의 요청으로: 그 이름의 카테고리를 모두 휴지통으로, 그 이름을 쓰던 업무는 카테고리만 비운다
+fileOf('카테고리.md').setContent(text('카테고리.md') + '- [ ] 겹침 ^dup001\n    순서:: 9\n');   // 예전에 생긴 같은 이름 두 줄
+const u1 = post('add', { kind: 'tasks', fields: { t: '겹침을 쓰는 업무 하나', p: '겹침' } }).data.id, u2 = post('add', { kind: 'tasks', fields: { t: '겹침을 쓰는 업무 둘', p: '겹침' } }).data.id;
+r = post('catDelete', { n: '겹침' });
+assert.deepStrictEqual([r.ok, r.data.cats, r.data.tasks], [true, 2, 2]);
+r = post('load', {});
+assert.ok(!r.data.cats.some(c => c.n === '겹침'));
+assert.deepStrictEqual(r.data.tasks.filter(t => t.id === u1 || t.id === u2).map(t => [t.t, t.p || null]), [['겹침을 쓰는 업무 하나', null], ['겹침을 쓰는 업무 둘', null]]);
+assert.match(post('catDelete', { n: '' }).error, /카테고리 이름/);
+post('trash', { kind: 'tasks', id: u1 }); post('trash', { kind: 'tasks', id: u2 });
 // 지메일: 받은편지함 목록은 읽기에 딸려 오고, 본문과 처리와 공고 검색은 따로 요청한다
 r = post('load', {});
 assert.deepStrictEqual(r.data.mail.map(m => [m.id, m.subj, m.from, m.unread, m.n]), [['t1', '채용 공고 안내', '어느 회사', true, 1], ['t2', '(제목 없음)', 'f@example.com', false, 1]]);
@@ -315,11 +346,40 @@ const walk = wk.getFilesByName;
 wk.getFilesByName = () => { throw new Error('다시 찾아 내려갔다'); };
 assert.strictEqual(post('workNote', { path: 'entities/게임/저장 수정.md' }).data.text, '# 저장 수정\n![[구조.svg]]\n');
 wk.getFilesByName = walk;
-assert.match(post('workNote', { path: 'entities/게임/목록에 없는 노트.md' }).error, /목록에 없는/);
-assert.match(post('workNote', { path: '../desk/급여.md' }).error, /목록에 없는/);
+// 볼트의 노트는 목록에 없어도 읽는다(문서 탭). 데이터 폴더(여기서는 todo), graphify-out, 숨김 폴더, ..은 읽지 않는다
+assert.strictEqual(post('docNote', { path: 'entities/게임/목록에 없는 노트.md' }).data.text, '비밀');
+root.createFile('급여.md', '급여 기록');
+['todo/급여.md', '../todo/급여.md', 'entities/../todo/급여.md', 'graphify-out/x.md', '.obsidian/app.md', 'entities/.숨김/a.md', '', 'entities//a.md']
+  .forEach(p => assert.match(post('docNote', { path: p }).error, /볼 수 없는 위치/, p));
+assert.match(post('docNote', { path: 'entities/게임/Docs/구조.svg' }).error, /노트 파일이 아닙니다/);
+// 문서 목록: PC가 쓴 파일에서 경로, 링크, 그림만 준다
+assert.match(post('docs', {}).error, /문서 목록이 없습니다/);
+const dfile = root.createFile('문서 목록.json', JSON.stringify({ at: 'T', docs: [{ path: 'entities/게임/저장 수정.md', m: 1, z: 2, refs: ['구조.svg'], links: [], imgs: ['entities/게임/Docs/구조.svg'] }] }));
+assert.deepStrictEqual(post('docs', {}).data, { at: 'T', ver: new Date(0).toISOString(), docs: [{ path: 'entities/게임/저장 수정.md', links: [], imgs: ['entities/게임/Docs/구조.svg'] }] });
+// 목록의 판: 파일을 읽지 않고 드라이브에서 고친 시각만 준다. 목록 파일이 없으면 빈 글자
+dfile.getLastUpdated = () => new Date('2026-11-27T07:40:00Z');
+dfile.getBlob = () => { throw new Error('판만 물을 때는 글을 읽지 않는다'); };
+assert.deepStrictEqual(post('listVer', {}).data, { works: new Date(0).toISOString(), docs: '2026-11-27T07:40:00.000Z' });
+root._files.splice(root._files.indexOf(dfile), 1);
+assert.strictEqual(post('listVer', {}).data.docs, '');
 r = post('workImg', { path: 'entities/게임/Docs/구조.svg' });
 assert.deepStrictEqual([r.data.mime, Buffer.from(r.data.b64, 'base64').toString()], ['image/svg+xml', '<svg/>']);
-assert.match(post('workImg', { path: 'entities/게임/저장 수정.md' }).error, /목록에 없는/);       // 노트를 그림으로 읽을 수 없다
+assert.match(post('workImg', { path: 'entities/게임/저장 수정.md' }).error, /그림 파일이 아닙니다/);   // 노트를 그림으로 읽을 수 없다
+assert.match(post('workImg', { path: 'todo/급여.png' }).error, /볼 수 없는 위치/);                   // 데이터 폴더는 읽지 않는다
+assert.match(post('workImg', { path: 'entities/../todo/급여.png' }).error, /볼 수 없는 위치/);
+assert.deepStrictEqual(post('works', {}).data.imgs, []);                                            // 그림 목록이 없던 옛 파일도 읽는다
+// 그림 탭: 노트에 넣지 않은 그림도 PC가 적은 그림 목록에 있으면 읽어 준다
+wk.getFoldersByName('Docs').next().createFile('따로 그린 것.svg', '<svg id="b"/>');
+idx.setContent(JSON.stringify(Object.assign(JSON.parse(idx.getBlob().getDataAsString()), { imgs: ['entities/게임/Docs/구조.svg', 'entities/게임/Docs/따로 그린 것.svg'] })));
+assert.deepStrictEqual(post('works', {}).data.imgs, ['entities/게임/Docs/구조.svg', 'entities/게임/Docs/따로 그린 것.svg']);
+assert.strictEqual(Buffer.from(post('workImg', { path: 'entities/게임/Docs/따로 그린 것.svg' }).data.b64, 'base64').toString(), '<svg id="b"/>');
+assert.match(post('workImg', { path: 'entities/게임/목록에 없는 노트.md' }).error, /그림 파일이 아닙니다/);
+// 여러 장 한 번에: 받을 수 있는 것은 주고, 목록 밖은 그 장만 거절한다
+r = post('workImgs', { paths: ['entities/게임/Docs/구조.svg', 'entities/게임/목록에 없는 노트.md', 'entities/게임/Docs/따로 그린 것.svg'] }).data.imgs;
+assert.deepStrictEqual([Buffer.from(r['entities/게임/Docs/구조.svg'].b64, 'base64').toString(), r['entities/게임/Docs/따로 그린 것.svg'].mime], ['<svg/>', 'image/svg+xml']);
+assert.match(r['entities/게임/목록에 없는 노트.md'].err, /그림 파일이 아닙니다/);
+assert.strictEqual(Object.keys(post('workImgs', { paths: Array(20).fill('entities/게임/Docs/구조.svg').map((p, i) => p + i) }).data.imgs).length, 8);   // 한 번에 8장까지
+assert.deepStrictEqual(post('workImgs', {}).data.imgs, {});
 root._files.splice(root._files.indexOf(idx), 1);
 
 // 지원 서류(이력서, 포트폴리오): PC가 desk 폴더에 써 둔 한 파일짜리 HTML을 읽기만 해서 준다. 비공개라 load에는 넣지 않는다
@@ -334,6 +394,62 @@ assert.match(post('doc', { name: '../이력서' }).error, /모르는 문서/);
 assert.ok(!/이력서 본문|포트폴리오 본문/.test(JSON.stringify(post('load', {}).data)));
 root._files.splice(root._files.indexOf(cvFile), 1);
 root._files.splice(root._files.indexOf(pfFile), 1);
+
+// 공고 주소 하나 가져오기: 게임잡 공고 주소만 받고, 번호만 뽑아 서버가 주소를 다시 만든다(아무 주소나 읽어 주는 길이 되지 않게)
+['https://evil.example/Recruit/GI_Read/View?GI_No=1', 'https://www.gamejob.co.kr.evil.example/Recruit/GI_Read/View?GI_No=1',
+  'https://www.gamejob.co.kr/Login/x?GI_No=1', 'file:///etc/passwd', '', 'https://www.gamejob.co.kr/Recruit/GI_Read/View?GI_No=abc'].forEach(u =>
+  assert.match(post('jobFetch', { url: u }).error, /게임잡 공고 주소만/, u));
+const GJ = 'https://www.gamejob.co.kr';
+g.web[GJ + '/Recruit/GI_Read/View?GI_No=77'] = { text: '<meta property="og:title" content="[어느게임즈] 클라이언트 프로그래머"><dl><dt class="recruit-data-title">마감일</dt><dd class="recruit-data-text">2026.12.05</dd></dl>' };
+g.web[GJ + '/Recruit/GI_Read_Comt_Ifrm?gno=77'] = { text: '<body><p>글로 적은 본문</p></body>' };
+r = post('jobFetch', { url: ' http://gamejob.co.kr/Recruit/GI_Read/View?utm=x&GI_No=77&from=mail ' });   // 꼬리표가 붙은 주소도 번호만 쓴다
+assert.strictEqual(r.ok, true, r.error);
+assert.deepStrictEqual(r.data.fields, { n: '어느게임즈', role: '클라이언트 프로그래머', d: '2026-12-05', link: GJ + '/Recruit/GI_Read/View?GI_No=77',
+  memo: '마감일: 2026.12.05', post: '글로 적은 본문', st: '관심' });
+assert.deepStrictEqual([r.data.read.images, r.data.read.failed, g.ocr.made.length], [0, 0, 0]);
+// 그림으로 올린 공고: 그림에서 읽은 글을 앞에, 글로 적힌 부분을 뒤에 둔다. 작은 그림(로고, 배너)은 읽지 않는다
+const big = Buffer.alloc(50 * 1024); big[0] = 0xFF; big[1] = 0xD8;   // JPEG 앞머리
+g.web[GJ + '/Recruit/GI_Read_Comt_Ifrm?gno=77'] = { text: '<body><img src="https://cdn.example/poster.jpg"><img src="//cdn.example/logo.png"><img src="https://cdn.example/없는그림.jpg"><p>바로 지원하기</p></body>' };
+g.web['https://cdn.example/poster.jpg'] = { bytes: big, type: 'binary/octet-stream' };   // 그림이라고 표시하지 않고 보내는 서버가 있다. 앞머리로 가린다
+g.web['https://cdn.example/logo.png'] = { bytes: Buffer.alloc(900), type: 'image/png' };
+g.ocr.text = '담당 업무\n  전투 시스템 개발  \n\n자격 요건\nUnity 3년';
+r = post('jobFetch', { url: GJ + '/Recruit/GI_Read/View?GI_No=77' });
+assert.strictEqual(r.data.fields.post, '담당 업무\n전투 시스템 개발\n자격 요건\nUnity 3년\n\n── 글로 적힌 부분 ──\n바로 지원하기');
+assert.deepStrictEqual([r.data.read.images, r.data.read.failed], [1, 1]);                      // 없는 그림 하나는 실패로 센다
+assert.deepStrictEqual(g.ocr.made, [['application/vnd.google-apps.document', 50 * 1024, 'ko']]);
+assert.deepStrictEqual(g.ocr.types, ['image/jpeg']);                                          // 드라이브에는 그림이라고 표시해서 올린다
+g.web['https://cdn.example/notimage.jpg'] = { bytes: Buffer.alloc(50 * 1024), type: 'image/jpeg' };   // 표시는 그림인데 내용이 그림이 아니면 읽지 않는다
+g.web[GJ + '/Recruit/GI_Read_Comt_Ifrm?gno=78'] = { text: '<body><img src="https://cdn.example/notimage.jpg"></body>' };
+g.web[GJ + '/Recruit/GI_Read/View?GI_No=78'] = g.web[GJ + '/Recruit/GI_Read/View?GI_No=77'];
+assert.match(post('jobFetch', { url: GJ + '/Recruit/GI_Read/View?GI_No=78' }).data.read.error, /그림 파일이 아닙니다/);
+assert.deepStrictEqual(g.ocr.removed, ['ocr-doc-1']);                                         // 읽으려고 만든 임시 문서는 지운다
+g.ocr.fail = true;                                                                            // 글자 읽기가 실패해도 기본 정보는 준다
+r = post('jobFetch', { url: GJ + '/Recruit/GI_Read/View?GI_No=77' });
+assert.deepStrictEqual([r.ok, r.data.fields.n, r.data.fields.post, r.data.read.images, r.data.read.failed], [true, '어느게임즈', '바로 지원하기', 0, 2]);
+assert.match(r.data.read.error, /Request Too Large/);
+g.ocr.fail = false;
+assert.match(post('jobFetch', { url: GJ + '/Recruit/GI_Read/View?GI_No=404' }).error, /공고를 읽지 못했습니다/);
+
+// 공고 목록: 목록 한 장을 읽고, 공고별 조건 요약은 다섯 장씩 끊어 받아 기억해 둔다. 저장은 하지 않는다
+assert.match(post('jobList', {}).error, /목록을 읽지 못했습니다/);
+const row = no => '<a href="/Recruit/GI_Read/View?GI_No=' + no + '" onclick="GA_Application_Prdt(\'02_공고클릭\', \'Y\', \'공고 ' + no + '\', \'' + no + '\', \'회사 ' + no + '\', \'관\', ' +
+  'IsNullOrWhiteSpace(\'게임개발(클라이언트)\'), IsNullOrWhiteSpace(\'모바일게임\'), \'없음\', IsNullOrWhiteSpace(\'서울 &gt; 강남구, \'));" target="_blank">공고</a> <span class="dday">~12/20</span>';
+const nos = [101, 102, 103, 104, 105, 106, 107];
+g.web[GJ + '/Recruit/joblist?menucode=duty&duty=1'] = { text: nos.map(row).join('') };
+nos.slice(0, 6).forEach(no => { g.web[GJ + '/Recruit/GI_Read/View?GI_No=' + no] = { text: '<dl><dt class="recruit-data-title">경력</dt><dd class="recruit-data-text">경력 ' + (no - 100) + '년 이상</dd></dl>' }; });
+g.ocr.batches.length = 0;
+r = post('jobList', {});
+assert.strictEqual(r.ok, true, r.error);
+assert.deepStrictEqual(r.data.rows.map(x => [x.no, x.n, x.area, x.end, x.info['경력'] || null]).slice(0, 2), [['101', '회사 101', '서울 > 강남구', '~12/20', '경력 1년 이상'], ['102', '회사 102', '서울 > 강남구', '~12/20', '경력 2년 이상']]);
+assert.deepStrictEqual([r.data.rows.length, r.data.rows[6].info, r.data.rows[0].link], [7, {}, GJ + '/Recruit/GI_Read/View?GI_No=101']);   // 못 읽은 공고도 목록에는 남긴다
+assert.deepStrictEqual(g.ocr.batches, [5, 2]);                                                 // 다섯 장씩 끊어 받는다
+g.ocr.batches.length = 0;
+post('jobList', {});
+assert.deepStrictEqual(g.ocr.batches, [1]);                                                    // 읽은 것은 기억해 두고, 못 읽은 한 장만 다시 청한다
+// 직무를 골라 읽는다. 정해 둔 직무 번호만 받고, 그 밖의 값은 클라이언트(1)로 본다(주소에 아무 글자나 끼워 넣지 못하게)
+g.web[GJ + '/Recruit/joblist?menucode=duty&duty=16'] = { text: row(201) };
+assert.deepStrictEqual(post('jobList', { duty: 16 }).data.rows.map(x => x.no), ['201']);
+['999', '1&x=1', null, 'duty'].forEach(d => assert.strictEqual(post('jobList', { duty: d }).data.rows.length, 7, String(d)));
 
 // 일정 추가: 입력을 검사한 뒤 캘린더에 쓴다
 assert.strictEqual(post('eventAdd', { title: '회의', date: '11/25' }).ok, false);

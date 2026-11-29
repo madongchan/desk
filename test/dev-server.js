@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { diskFolder, makeContext } = require('./fake-google');
 
-const PORT = 5173;
+const PORT = +process.env.PORT || 5173; // 안내 그림 도구(tools/help-shots.mjs)는 다른 포트로 따로 띄운다
 const DEV_PASS = 'local-dev-only-password';
 const ROOT = path.join(__dirname, '..');
 const notes = process.argv[2] || path.join(os.tmpdir(), 'desk-dev-notes');
@@ -40,7 +40,9 @@ http.createServer((req, res) => {
   if (!/^(help\/)?[\w-][\w.-]*$/.test(name) || name.startsWith('.') || !TYPES[path.extname(name)]) { res.writeHead(404); res.end(); return; }
   fs.readFile(path.join(ROOT, name), (err, data) => {
     if (err) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(name)], 'Cache-Control': 'no-store' });
+    // 꼬리표(ETag)는 파일 내용으로 만든다. 화면이 새 버전을 알아채는지 볼 때 쓴다
+    const etag = '"' + require('node:crypto').createHash('md5').update(data).digest('hex') + '"';
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(name)], 'Cache-Control': 'no-store', ETag: etag });
     res.end(data);
   });
 }).listen(PORT, '127.0.0.1', () => console.log('http://localhost:' + PORT + '  노트 폴더: ' + notes));

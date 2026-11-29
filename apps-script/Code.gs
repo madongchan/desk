@@ -13,8 +13,9 @@
  */
 
 const TZ = 'Asia/Seoul';
-const VERSION = '2026-11-25b';
+const VERSION = '2026-11-27e';
 const WORK_FILE = '작업 목록.json';   // PC의 tools/sync-vault.js가 쓰는 파일. 서버는 읽기만 한다
+const DOC_FILE = '문서 목록.json';    // 문서 탭: 같은 프로그램이 볼트 전체를 훑어 쓴다(노트 경로와 노트끼리의 링크)
 const GIT_FILE = '작업 내역.md';   // PC의 tools/sync-git.js가 쓰는 파일. 서버는 읽기만 한다
 // 지원 서류: PC의 portfolio 저장소 build.js가 desk 폴더에 쓰는 한 파일짜리 문서들. 서버는 이 이름들만, 읽기만 한다
 const DOC_FILES = { '이력서': '이력서.html', '포트폴리오': '포트폴리오.html' };
@@ -172,13 +173,87 @@ function one_(text, kind, id) {
   return rows_(text, kind).filter(function (r) { return r.id === id; })[0];
 }
 
+// 게임잡 공고 한 장의 주소. 주소 끝까지 맞아야 하고(다른 사이트 주소에 끼워 넣은 것을 막는다) 번호는 숫자만 받는다
+const JOB_URL_RE = /^https?:\/\/(?:www\.)?gamejob\.co\.kr\/Recruit\/GI_Read\/View\?(?:[^#\s]*&)?GI_No=(\d{1,12})(?:[&#][^\s]*)?$/i;
+
+const JOB_VIEW_URL = 'https://www.gamejob.co.kr/Recruit/GI_Read/View?GI_No=';
+const JOB_LIST_URL = 'https://www.gamejob.co.kr/Recruit/joblist?menucode=duty&duty=';
+// 화면에서 고를 수 있는 직무 번호(게임잡의 분류): 1 클라이언트, 2 모바일, 3 게임AI, 12 플랫폼 개발, 16 서버, 18 엔진
+const JOB_DUTIES = [1, 2, 3, 12, 16, 18];
+
+/** 바깥 웹 페이지 한 장을 글로 받는다. */
+function webText_(url) {
+  const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return '';
+  return r.getContentText('UTF-8');
+}
+
+/**
+ * 그림 한 장에서 글자를 읽는다(OCR). 구글 드라이브에 그림을 올리면서 구글 문서로 바꿔 달라고 하면 글자를 읽어 준다.
+ * 읽으려고 만든 임시 문서는 바로 지운다. 30KB보다 작은 그림(로고, 배너)과 6MB보다 큰 그림은 읽지 않는다.
+ */
+function ocr_(url) {
+  const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('그림을 받지 못했습니다');
+  const blob = r.getBlob(), bytes = blob.getBytes(), size = bytes.length;
+  if (size < 30 * 1024) return '';
+  // 서버가 붙인 표시(Content-Type)는 믿지 않는다. 그림인데 표시 없이 보내는 곳도, 반대인 곳도 있다. 파일 앞머리로 가린다
+  const b = function (i) { return bytes[i] & 0xFF; };
+  const type = b(0) === 0xFF && b(1) === 0xD8 ? 'image/jpeg' : b(0) === 0x89 && b(1) === 0x50 ? 'image/png'
+    : b(0) === 0x47 && b(1) === 0x49 ? 'image/gif' : null;
+  if (!type) throw new Error('그림 파일이 아닙니다');
+  blob.setContentType(type);
+  if (size > 6 * 1024 * 1024) throw new Error('그림이 너무 큽니다(6MB 초과)');
+  const doc = Drive.Files.create({ name: 'desk 공고 글자 읽기(임시)', mimeType: 'application/vnd.google-apps.document' }, blob, { ocrLanguage: 'ko' });
+  try {
+    return DocumentApp.openById(doc.id).getBody().getText().split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); })
+      .filter(function (l) { return l; }).join('\n');
+  } finally {
+    try { Drive.Files.remove(doc.id); } catch (err) { /* 못 지워도 읽은 글은 준다. 드라이브에 임시 문서가 남는다 */ }
+  }
+}
+
+/**
+ * 볼트의 그림 하나를 읽는다. PC 목록이 훑는 폴더(entities, career) 아래의 그림 파일만 읽는다(드라이브의 다른 파일을 읽는 길이 되지 않게).
+ * 예전에는 요청마다 작업 목록 파일 전체를 읽어 대조했는데, 그 파일이 커지면서 그림 한 묶음마다 몇 초씩 더 걸려 경로 규칙으로 바꿨다.
+ */
+function workImg_(folder, path) {
+  vaultOk_(folder, path);
+  const ext = path.split('.').pop().toLowerCase();
+  const mime = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[ext];
+  if (!mime) throw new Error('그림 파일이 아닙니다');
+  const bytes = under_(vault_(folder), path).getBlob().getBytes();
+  if (bytes.length > 8 * 1024 * 1024) throw new Error('그림이 너무 큽니다(8MB 초과)');
+  return { mime: mime, b64: Utilities.base64Encode(bytes) };
+}
+
+/**
+ * 화면이 청한 볼트 경로가 읽어도 되는 곳인지 가린다. 볼트(데이터 폴더의 위 폴더) 안이어야 하고,
+ * 데이터 폴더(급여, 근태 같은 desk 기록), graphify-out(기계 데이터), 점으로 시작하는 숨김 폴더(.obsidian, .trash)는 뺀다. ..은 받지 않는다.
+ */
+function vaultOk_(folder, path) {
+  const parts = String(path || '').split('/');
+  if (!path || parts.some(function (s) { return !s || s === '.' || s === '..' || s.charAt(0) === '.'; }) ||
+      parts[0] === folder.getName() || parts[0] === 'graphify-out') throw new Error('볼트에서 볼 수 없는 위치입니다');
+}
+
 /** PC가 만든 작업 목록을 읽는다. */
 function workIndex_(folder) {
-  const text = readText_(folder, WORK_FILE);
-  if (!text) throw new Error('작업 목록이 없습니다. PC에서 tools/sync-vault.js를 돌려 주세요');
-  const idx = JSON.parse(text);
+  const got = readList_(folder, WORK_FILE);
+  if (!got.text) throw new Error('작업 목록이 없습니다. PC에서 tools/sync-vault.js를 돌려 주세요');
+  const idx = JSON.parse(got.text);
   if (!idx || !Array.isArray(idx.notes)) throw new Error('작업 목록 파일의 모양이 잘못되었습니다');
+  idx.ver = got.ver;
   return idx;
+}
+
+/**
+ * PC가 쓴 목록 파일의 글과 드라이브에서 고친 시각(ver). PC는 목록이 바뀌었을 때만 파일을 쓰므로 ver가 곧 목록의 판이다.
+ * 화면은 listVer로 ver만 물어 보고, 바뀌었을 때만 목록을 다시 받는다.
+ */
+function readList_(folder, name) {
+  const f = findFile_(folder, name);
+  return f ? { text: f.getBlob().getDataAsString('UTF-8'), ver: f.getLastUpdated().toISOString() } : { text: null, ver: '' };
 }
 
 /** 볼트 폴더. 데이터 폴더(desk)의 바로 위다. */
@@ -250,7 +325,7 @@ const ACTIONS = {
     const since = addDays_(today, -60);
     const texts = withLock_(function () {
       const t = {};
-      ['tasks', 'memo', 'habit', 'att', 'leave', 'job', 'doc'].forEach(function (k) { t[k] = open_(folder, k); });
+      ['tasks', 'memo', 'habit', 'att', 'leave', 'job', 'doc', 'cat'].forEach(function (k) { t[k] = open_(folder, k); });
       return t;
     });
     const work = attendance_(rows_(texts.att, 'att'), rows_(texts.leave, 'leave'), today);
@@ -267,7 +342,7 @@ const ACTIONS = {
       // 화면이 목록으로 기대하는 칸들. 이 서버는 다루지 않아 비워 둔다
       habits: rows_(texts.habit, 'habit'),
       att: work.att, months: work.months, leave: work.leave,
-      jobs: rows_(texts.job, 'job'), docs: rows_(texts.doc, 'doc'),
+      jobs: rows_(texts.job, 'job'), docs: rows_(texts.doc, 'doc'), cats: rows_(texts.cat, 'cat'),
       news: [], logs: [], sorries: [], scans: [],
     };
     // 캘린더나 메일을 못 읽어도 할 일은 보여야 한다
@@ -302,6 +377,11 @@ const ACTIONS = {
     if (a.kind === 'att') checkAtt_(fields);
     if (a.kind === 'pay') checkPay_(fields);
     return withLock_(function () {
+      // 카테고리는 이름이 곧 정체다. 이미 있으면 새로 적지 않고 있는 것을 돌려준다(저장이 겹쳐 두 번 청해도 하나만 남게)
+      if (a.kind === 'cat') {
+        const had = rows_(open_(folder, 'cat'), 'cat').filter(function (c) { return c.n === cleanTitle(fields.n); })[0];
+        if (had) return had;
+      }
       const id = makeId_();
       const text = addRecord(open_(folder, a.kind), a.kind, fields, id);
       writeText_(folder, KINDS[a.kind].file, text);
@@ -315,6 +395,29 @@ const ACTIONS = {
       const text = updateRecord(open_(folder, a.kind), a.kind, a.id, stampDone_(a.kind, Object.assign({}, a.fields)));
       writeText_(folder, KINDS[a.kind].file, text);
       return one_(text, a.kind, a.id);
+    });
+  },
+
+  /**
+   * 카테고리 지우기. 한 번의 잠금 안에서 그 이름의 카테고리 줄을 모두 휴지통으로 옮기고, 그 이름을 쓰던 업무는 카테고리만 비운다.
+   * 업무를 하나씩 따로 고치면 수십 번 요청하는 동안 화면이 다시 읽혀 이름이 되살아난다.
+   */
+  catDelete: function (a, folder) {
+    const n = cleanTitle(a.n);
+    if (!n) throw new Error('카테고리 이름이 비어 있습니다');
+    return withLock_(function () {
+      let cats = open_(folder, 'cat'), tasks = open_(folder, 'tasks'), bin = readText_(folder, TRASH) || '', nc = 0, nt = 0;
+      if (bin && !/\n$/.test(bin)) bin += '\n';
+      rows_(cats, 'cat').filter(function (c) { return c.n === n; }).forEach(function (c) {
+        const k = takeRecord(cats, c.id);
+        cats = k.text; nc++;
+        bin += '%% ' + ymd_(new Date()) + ' ' + KINDS.cat.file + '에서 지움 %%\n' + k.block;
+      });
+      rows_(tasks, 'tasks').filter(function (t) { return t.p === n; }).forEach(function (t) { tasks = updateRecord(tasks, 'tasks', t.id, { p: null }); nt++; });
+      // 휴지통을 먼저 쓴다. 중간에 끊겨도 건이 두 곳에 보일 뿐 사라지지 않는다
+      if (nc) { writeText_(folder, TRASH, bin); writeText_(folder, KINDS.cat.file, cats); }
+      if (nt) writeText_(folder, KINDS.tasks.file, tasks);
+      return { cats: nc, tasks: nt };
     });
   },
 
@@ -340,27 +443,52 @@ const ACTIONS = {
   /** 작업 화면의 목록. PC의 tools/sync-vault.js가 볼트를 훑어 만든 파일을 그대로 준다. */
   works: function (a, folder) {
     const idx = workIndex_(folder);
-    return { at: idx.at, notes: idx.notes.map(function (n) { const o = Object.assign({}, n); delete o.m; delete o.z; return o; }) };   // m, z는 PC 프로그램만 쓰는 값
+    return { at: idx.at, notes: idx.notes.map(function (n) { const o = Object.assign({}, n); delete o.m; delete o.z; return o; }),   // m, z는 PC 프로그램만 쓰는 값
+      imgs: idx.imgs || [], imgM: idx.imgM || {}, ver: idx.ver };   // 그림 탭: 노트에 넣지 않은 그림까지. imgM은 그림을 고친 시각(화면 캐시가 낡았는지 가린다)
   },
 
-  /** 노트 하나의 글. 목록에 적힌 경로만 읽는다(드라이브의 다른 파일을 읽는 길이 되지 않게). */
+  /** 작업 목록과 문서 목록의 판(드라이브에서 고친 시각)만. 화면이 몇십 초마다 물어 바뀌었을 때만 목록을 다시 받는다. 파일을 읽지 않아 가볍다. */
+  listVer: function (a, folder) {
+    const ver = function (name) { const f = findFile_(folder, name); return f ? f.getLastUpdated().toISOString() : ''; };
+    return { works: ver(WORK_FILE), docs: ver(DOC_FILE) };
+  },
+
+  /** 노트 하나의 글(작업 탭, 문서 탭). 볼트의 .md만, 데이터 폴더와 숨김 폴더는 빼고 읽는다(vaultOk_). 읽기만 한다. */
   workNote: function (a, folder) {
     const path = String(a.path || '');
-    if (!workIndex_(folder).notes.some(function (n) { return n.path === path; })) throw new Error('작업 목록에 없는 노트입니다');
+    vaultOk_(folder, path);
+    if (!/\.md$/i.test(path)) throw new Error('노트 파일이 아닙니다');
     const text = under_(vault_(folder), path).getBlob().getDataAsString('UTF-8');
     return { text: text.length > 200000 ? text.slice(0, 200000) + '\n\n…(너무 길어 여기까지만 보여 줍니다)' : text };
   },
+  docNote: function (a, folder) { return ACTIONS.workNote(a, folder); },
 
-  /** 노트에 넣어 둔 그림 하나. 목록의 어느 노트가 쓰는 그림일 때만 읽는다. */
+  /** 문서 탭의 목록. PC의 tools/sync-vault.js가 볼트 전체를 훑어 만든 파일에서 경로와 링크만 준다. */
+  docs: function (a, folder) {
+    const got = readList_(folder, DOC_FILE);
+    if (!got.text) throw new Error('문서 목록이 없습니다. PC에서 tools/sync-vault.js를 돌려 주세요');
+    const idx = JSON.parse(got.text);
+    if (!idx || !Array.isArray(idx.docs)) throw new Error('문서 목록 파일의 모양이 잘못되었습니다');
+    return { at: idx.at, ver: got.ver, docs: idx.docs.map(function (d) { return { path: d.path, links: d.links || [], imgs: d.imgs || [] }; }) };
+  },
+
+  /** 그림 하나. 작업 목록에 적힌 그림(노트가 쓰는 것, 또는 PC가 훑은 그림 목록)일 때만 읽는다. */
   workImg: function (a, folder) {
-    const path = String(a.path || '');
-    if (!workIndex_(folder).notes.some(function (n) { return (n.imgs || []).indexOf(path) >= 0; })) throw new Error('작업 목록에 없는 그림입니다');
-    const ext = path.split('.').pop().toLowerCase();
-    const mime = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }[ext];
-    if (!mime) throw new Error('그림 파일이 아닙니다');
-    const bytes = under_(vault_(folder), path).getBlob().getBytes();
-    if (bytes.length > 8 * 1024 * 1024) throw new Error('그림이 너무 큽니다(8MB 초과)');
-    return { mime: mime, b64: Utilities.base64Encode(bytes) };
+    return workImg_(folder, String(a.path || ''));
+  },
+
+  /** 그림 여러 장을 한 번에(요청 한 번에 드는 시간이 길어서 묶는다). 한 장이 실패해도 나머지는 준다. */
+  workImgs: function (a, folder) {
+    const out = {};
+    let total = 0;
+    (Array.isArray(a.paths) ? a.paths : []).slice(0, 8).forEach(function (p) {
+      p = String(p);
+      try {
+        if (total > 20 * 1024 * 1024) throw new Error('한 번에 받을 양을 넘었습니다');
+        out[p] = workImg_(folder, p); total += out[p].b64.length;
+      } catch (e) { out[p] = { err: e.message }; }
+    });
+    return { imgs: out };
   },
 
   /**
@@ -406,6 +534,55 @@ const ACTIONS = {
   jobMail: function (a) {
     const q = String(a.q || '').replace(/\s+/g, ' ').trim().slice(0, 200) || JOB_MAIL_QUERY;
     return GmailApp.search('newer_than:30d ' + q, 0, 40).map(mailRow_);
+  },
+
+  /**
+   * 게임잡에서 고른 직무(기본은 게임 클라이언트)의 목록 한 장을 읽어 공고 요약 목록으로 돌려준다. 저장하지 않는다.
+   * 목록에는 회사, 제목, 직무, 근무지, 마감 표시만 있다. 경력·키워드·고용형태 같은 조건은 공고 페이지의 요약 칸에 있어서
+   * 공고마다 한 장씩 읽되, 다섯 장씩 끊어 받고 한 번 읽은 것은 6시간 기억한다(사이트에 한꺼번에 몰아 청하지 않는다). 본문과 그림은 읽지 않는다.
+   */
+  jobList: function (a) {
+    const duty = JOB_DUTIES.indexOf(Number(a.duty)) >= 0 ? Number(a.duty) : 1;
+    const rows = parseJobList(webText_(JOB_LIST_URL + duty));
+    if (!rows.length) throw new Error('게임잡 목록을 읽지 못했습니다');
+    const cache = CacheService.getScriptCache(), need = [];
+    rows.forEach(function (r) {
+      const c = cache.get('gj:' + r.no);
+      if (c) r.info = JSON.parse(c); else need.push(r);
+      r.link = JOB_VIEW_URL + r.no;
+    });
+    for (let i = 0; i < need.length; i += 5) {
+      const part = need.slice(i, i + 5);
+      if (i) Utilities.sleep(300);
+      UrlFetchApp.fetchAll(part.map(function (r) { return { url: r.link, muteHttpExceptions: true }; })).forEach(function (resp, k) {
+        const info = resp.getResponseCode() === 200 ? parseJobPage(resp.getContentText('UTF-8'), '').info : {};
+        part[k].info = info;
+        if (Object.keys(info).length) cache.put('gj:' + part[k].no, JSON.stringify(info), 21600);
+      });
+    }
+    return { at: new Date().toISOString(), rows: rows };
+  },
+
+  /**
+   * 사용자가 붙여 넣은 게임잡 공고 주소 한 장을 읽어 지원처 칸으로 돌려준다. 저장은 하지 않는다(화면이 받아서 추가한다).
+   * 공고 번호만 뽑아 주소를 서버가 다시 만든다. 사용자가 준 주소를 그대로 읽지 않으므로 다른 곳을 읽어 주는 길이 되지 않는다.
+   * 사이트를 훑지 않는다. 누를 때 그 한 장(공고 페이지, 본문 틀, 본문에 넣은 그림)만 읽는다.
+   */
+  jobFetch: function (a) {
+    const m = JOB_URL_RE.exec(String(a.url || '').trim());
+    if (!m) throw new Error('게임잡 공고 주소만 가져올 수 있습니다(…gamejob.co.kr/Recruit/GI_Read/View?GI_No=번호)');
+    const link = JOB_VIEW_URL + m[1];
+    const body = webText_('https://www.gamejob.co.kr/Recruit/GI_Read_Comt_Ifrm?gno=' + m[1]);
+    const job = parseJobPage(webText_(link), body);
+    if (!job.n && !job.role) throw new Error('공고를 읽지 못했습니다. 마감됐거나 주소가 바뀌었을 수 있습니다');
+    // 공고를 그림으로 올린 회사가 많고 그쪽이 더 정확하다. 그림에서 읽은 글을 앞에 둔다
+    const read = [], errors = [];
+    jobImages(body).forEach(function (u) {
+      try { const t = ocr_(u); if (t) read.push(t); } catch (err) { errors.push(err.message); }
+    });
+    const post = read.length && job.post ? read.join('\n') + '\n\n── 글로 적힌 부분 ──\n' + job.post : read.join('\n') || job.post;
+    return { fields: { n: job.n, role: job.role, d: job.d, link: link, memo: job.memo, post: post.slice(0, JOB_POST_MAX), st: '관심' },
+      read: { text: job.post.length, images: read.length, failed: errors.length, error: errors[0] || null } };
   },
 
   /** 그 해의 총 연차와 특별휴가 일수를 정한다. 그 해 줄이 있으면 고치고 없으면 만든다. */
