@@ -16,7 +16,7 @@ const notes = process.argv[2] || path.join(os.tmpdir(), 'desk-dev-notes');
 const devLog = '## 2026-11-23 저장 오류 수정\n저장 순서가 뒤바뀌던 것을 고쳤다. 점검 통과. 빌드에서는 확인하지 못했다.\n\n## 2026-11-24 설정 화면 정리\n글자가 겹치던 곳을 고쳤다. 색을 바꿀지 사용자 확인 대기.\n';
 const g = makeContext(diskFolder(notes), { PASS: DEV_PASS, TODO_FOLDER: 'devfolder0123456789abc', LOG_FILE: 'devlogfile0123456789ab' }, { 'devlogfile0123456789ab': { getBlob: () => ({ getDataAsString: () => devLog }) } });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
 
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -35,9 +35,9 @@ http.createServer((req, res) => {
     res.end('window.DESK = { url: "/api" };');
     return;
   }
-  // 저장소 최상위의 화면 파일만 내준다. 하위 폴더와 숨김 파일은 주지 않는다
+  // 저장소 최상위의 화면 파일과 안내 그림(help/*.jpg)만 내준다. 다른 하위 폴더와 숨김 파일은 주지 않는다
   const name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
-  if (!/^[\w.-]+$/.test(name) || name.startsWith('.') || !TYPES[path.extname(name)]) { res.writeHead(404); res.end(); return; }
+  if (!/^(help\/)?[\w-][\w.-]*$/.test(name) || name.startsWith('.') || !TYPES[path.extname(name)]) { res.writeHead(404); res.end(); return; }
   fs.readFile(path.join(ROOT, name), (err, data) => {
     if (err) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(name)], 'Cache-Control': 'no-store' });
