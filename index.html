@@ -333,6 +333,7 @@ tr.cur td{background:rgba(10,132,255,.1)}
 .pf:hover{background:rgba(255,255,255,.06)}
 .pf b{font-size:13px;font-weight:600}
 .pf p{margin:0;font-size:12.5px;color:var(--fg2);white-space:pre-wrap}
+.pf .ev3{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;margin:4px 0;font-size:12.5px}.pf .ev3 dt{color:var(--fg3)}.pf .ev3 dd{margin:0;white-space:pre-wrap}
 .pf .meta{font-size:11px;color:var(--fg3)}
 
 /* 검사 창(오른쪽 시트) */
@@ -1004,7 +1005,8 @@ function sheetView(){
       chips("업무 유형",TYPES,t.y,v=>updTask(t.id,{y:v}),TCOL),
       chips("핵심업무",GOALS,t.k,v=>updTask(t.id,{k:v}),GCOL),
       h("div",{class:"field"},h("label",null,"포트폴리오"),h("div",null,h("button",{class:"chip","aria-pressed":String(!!t.star),onclick:()=>updTask(t.id,{star:!t.star})},t.star?"⭐ 들어 있음":"☆ 넣기"))),
-      h("div",{class:"field"},h("label",null,"성과·산출물"),h("textarea",{class:"in",id:"sh-out",rows:"3",value:t.out||"",placeholder:"예) 점검 12건 통과",onchange:e=>updTask(t.id,{out:e.target.value},"저장했습니다")})),
+      ...(t.star?[["prob","문제","무슨 문제가 있었나. 예) 저장한 설정이 다시 열면 사라짐"],["act","판단·실행","무엇을 판단하고 했나. 예) 저장 순서를 의심해 로그로 확인, 버전 칸을 넣어 고침"],["out","결과·검증","어떻게 확인했나. 예) 저장·다시 열기 20회 반복, 재발 없음"]]
+        :[["out","결과·성과","예) 점검 12건 통과"]]).map(([k,n,ph])=>h("div",{class:"field"},h("label",null,n),h("textarea",{class:"in",id:"sh-"+k,rows:"3",value:t[k]||"",placeholder:ph,onchange:e=>updTask(t.id,{[k]:e.target.value},"저장했습니다")}))),
       t.detail?h("div",{class:"field"},h("label",null,"세부 업무"),h("div",{class:"note"},t.detail)):null,
       h("div",{class:"field"},h("label",null,"비고"),h("textarea",{class:"in",id:"sh-note",rows:"2",value:t.note||"",onchange:e=>updTask(t.id,{note:e.target.value},"저장했습니다")}))),
     h("footer",null,h("span",{class:"faint",style:"font-size:11.5px;flex:1;align-self:center"},"바꾸면 옵시디언에 바로 저장됩니다"),
@@ -1348,6 +1350,9 @@ function pfDocCard(){
     P.html?h("iframe",{id:"pfdoc",sandbox:"allow-scripts",srcdoc:P.html,title:P.name,style:"display:block;width:100%;height:"+(P.h?P.h+"px":"70vh")+";border:0;border-radius:8px"})
       :h("div",{class:"empty"},"지원할 때 내는 이력서와 포트폴리오입니다. 연락처가 들어 있어 누를 때만 서버에서 받아 오고 이 기기에는 저장하지 않습니다."));
 }
+// ⭐ 경험의 근거 세 칸. 결과·검증은 원래 있던 성과(out) 칸을 그대로 쓴다
+const EVID=[["prob","문제"],["act","판단·실행"],["out","결과·검증"]];
+const evMiss=t=>EVID.filter(([k])=>!String(t[k]||"").trim());
 // desk: 포트폴리오 = 지원할 때 근거로 쓸 경험을 쌓는 곳. ⭐ 경험 → 근거 채우기 → 프로젝트 기간
 function viewPf(){
   pfLoad();
@@ -1355,19 +1360,25 @@ function viewPf(){
   const meta=t=>h("div",{class:"meta"},t.d?h("span",null,fmtMD(dOf(t.d))):null,ptag(t.p));
   const star=t=>updTask(t.id,{star:true},"⭐ 경험에 넣었습니다");
   const stars=D.tasks.filter(t=>t.star).sort((a,b)=>(b.d||"")>(a.d||"")?1:-1);
-  const starC=card("⭐ 경험",{icon:"star",count:stars.length+"건"},stars.length?h("div",{class:"grid g2",style:"gap:8px"},stars.map(t=>h("button",{class:"pf",onclick:()=>openSheet("tasks",t.id)},
-      h("b",null,t.t),t.out?h("p",null,t.out):h("p",{class:"faint"},"성과가 비어 있습니다"),h("span",{class:"meta"},[t.d?fmtMD(dOf(t.d)):null,t.p,t.y].filter(Boolean).join(" · ")))))
+  const starC=card("⭐ 경험",{icon:"star",count:stars.length+"건 · 문제 → 판단·실행 → 결과·검증"},stars.length?h("div",{class:"grid g2",style:"gap:8px"},stars.map(t=>{const miss=evMiss(t);
+      return h("button",{class:"pf",onclick:()=>openSheet("tasks",t.id)},h("b",null,t.t,miss.length?h("span",{class:"pill orange",style:"margin-left:6px"},`${3-miss.length}/3`):null),
+        h("dl",{class:"ev3"},EVID.map(([k,n])=>[h("dt",null,n),h("dd",{class:t[k]?"":"faint"},t[k]||"비어 있음")])),
+        h("span",{class:"meta"},[t.d?fmtMD(dOf(t.d)):null,t.p,t.y].filter(Boolean).join(" · ")))}))
     :h("div",{class:"empty"},"지원할 때 근거로 쓸 업무를 모으는 곳입니다. 아래 「근거 채우기」에서 ⭐을 누르면 여기에 들어옵니다."));
-  // 완료한 업무 중 ⭐이 아니거나 성과가 빈 것. ⭐인데 비어 있는 것 → 중요도 상 → 최근 순
-  const rank=t=>(t.star?0:t.r==="상"?1:t.r==="중"?2:3);
-  const todo=D.tasks.filter(t=>isDone(t)&&t.p&&t.p!=="일상"&&(!t.out||!t.star)).sort((a,b)=>rank(a)-rank(b)||(b.d||"").localeCompare(a.d||""));
-  const outSave=t=>{const id="pf-o-"+t.id,v=(S.drafts[id]||"").trim();if(!v)return;S.drafts[id]="";updTask(t.id,{out:v},"성과를 기록했습니다")};
-  const fillC=card("근거 채우기",{count:`남은 ${todo.length}건`,cls:todo.length?"attn":""},
-    h("div",{class:"faint",style:"font-size:12.5px;line-height:1.7"},"완료한 업무에 성과를 한 줄 적고, 지원에 쓸 만하면 ⭐을 누릅니다. 형식: ",h("b",null,"무엇을 · 규모 · 결과"),"  (예: 저장 오류 3건 원인 분석, 수정 후 재발 없음). 확인된 숫자만 적습니다."),
-    todo.length?h("div",{class:"list"},todo.slice(0,8).map(t=>h("div",{class:"task",style:"grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:10px"},
+  // 근거 채우기: ⭐인데 세 칸이 덜 찬 것 먼저, 그다음 ⭐ 후보(완료한 중요 업무, 성과가 적힌 업무)
+  const gaps=stars.filter(t=>evMiss(t).length);
+  const rank=t=>(t.r==="상"?0:t.out?1:t.r==="중"?2:3);
+  const cand=D.tasks.filter(t=>!t.star&&isDone(t)&&t.p&&t.p!=="일상").sort((a,b)=>rank(a)-rank(b)||(b.d||"").localeCompare(a.d||"")).slice(0,6);
+  const outSave=t=>{const id="pf-o-"+t.id,v=(S.drafts[id]||"").trim();if(!v)return;S.drafts[id]="";updTask(t.id,{out:v},"결과를 기록했습니다")};
+  const fillC=card("근거 채우기",{count:`빈 칸 있는 ⭐ ${gaps.length}건`,cls:gaps.length?"attn":""},
+    h("div",{class:"faint",style:"font-size:12.5px;line-height:1.7"},"⭐ 경험마다 ",h("b",null,"무슨 문제였나 → 무엇을 판단하고 했나 → 결과를 어떻게 확인했나"),"를 적습니다. 확인된 숫자만 적습니다."),
+    gaps.length?h("div",{class:"list"},gaps.map(t=>h("div",{class:"task",style:"grid-template-columns:minmax(0,1fr) auto;gap:10px"},
+      h("div",{class:"body",onclick:()=>openSheet("tasks",t.id)},h("span",{class:"tt"},t.t),h("div",{class:"meta"},h("span",null,"빈 칸: "+evMiss(t).map(x=>x[1]).join(", ")))),
+      h("button",{class:"btn sm pri",onclick:()=>openSheet("tasks",t.id)},"채우기")))):h("div",{class:"empty"},stars.length?"⭐ 경험의 세 칸이 모두 찼습니다":"아직 ⭐ 경험이 없습니다"),
+    cand.length?h("div",null,h("div",{class:"sec-t"},"⭐ 후보 · 완료한 업무"),h("div",{class:"list"},cand.map(t=>h("div",{class:"task",style:"grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:10px"},
       h("div",{class:"body",onclick:()=>openSheet("tasks",t.id)},h("span",{class:"tt"},t.t),meta(t)),
-      t.out?h("span",{style:"font-size:13px;color:var(--fg2)"},t.out):draftIn("pf-o-"+t.id,{placeholder:"성과 한 줄","aria-label":t.t+" 성과",onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)outSave(t)}}),
-      h("div",{class:"row",style:"gap:5px"},t.out?null:h("button",{class:"btn sm",onclick:()=>outSave(t)},"저장"),t.star?null:h("button",{class:"btn sm ghost",title:"⭐ 경험에 넣기","aria-label":"⭐ 경험에 넣기",onclick:()=>star(t)},"⭐"))))):h("div",{class:"empty"},"채울 것이 없습니다"));
+      t.out?h("span",{style:"font-size:13px;color:var(--fg2)"},t.out):draftIn("pf-o-"+t.id,{placeholder:"결과 한 줄","aria-label":t.t+" 결과",onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)outSave(t)}}),
+      h("div",{class:"row",style:"gap:5px"},t.out?null:h("button",{class:"btn sm",onclick:()=>outSave(t)},"저장"),h("button",{class:"btn sm ghost",title:"⭐ 경험에 넣기","aria-label":"⭐ 경험에 넣기",onclick:()=>star(t)},"⭐")))))):null);
   const liveN=[...active].filter(p=>st.byP[p]).length;
   const ganttC=card("프로젝트 기간",{count:st.n?`진행 중 ${liveN} · 완료 ${Object.keys(st.byP).length-liveN} · 경력기술서에 쓰는 기간`:"",right:h("button",{class:"btn ghost sm","aria-label":"다시 불러오기",onclick:()=>pfLoad(true)},ic("refresh"))},
     st.n?gantt(st,active):h("div",{class:"empty"},PF.loading?"전체 기록을 불러오는 중…":PF.err?"전체 기록을 불러오지 못했습니다 · "+PF.err:"완료한 업무가 쌓이면 프로젝트별 기간이 보입니다"));
@@ -1773,7 +1784,7 @@ function demoData(){
   return {today:t,at:new Date().toISOString(),demo:true,
     tasks:[T("예시) 주간 회의 자료 정리",a(-3),"대기","업무","문서"),T("예시) 로그인 오류 원인 찾기",a(-1),"진행 중","업무","버그","상"),
       T("예시) 데모 빌드 올리기",a(1),null,"업무","기능","상"),T("예시) 설정 화면 글자 겹침 고치기",t,null,"업무","UI","중"),
-      T("예시) 저장 기능 점검",t,"완료","업무","기능","상",{star:true,out:"점검 12건 통과"}),T("예시) 회의록 정리",a(2),null,"업무","문서"),
+      T("예시) 저장 기능 점검",t,"완료","업무","기능","상",{star:true,prob:"저장한 설정이 다시 열면 사라짐",out:"점검 12건 통과"}),T("예시) 회의록 정리",a(2),null,"업무","문서"),
       T("예시) 운동 계획 세우기",a(5),null,"개인","기타","상"),T("[결정] 예시) 배포 방식 정하기",null,"대기","업무","서버","중"),
       T("[결정] 예시) 여행 날짜 정하기",null,"대기","개인","기타","하"),T("예시) 책 한 권 읽기",a(-2),"완료","공부","기타",null,{star:true,out:"독서 노트 1건"})],
     events:[{id:id(),t:"예시) 팀 회의",all:false,s:new Date(t+"T10:00:00").toISOString(),e:new Date(t+"T11:00:00").toISOString(),cal:"예시",color:"#0a84ff"},

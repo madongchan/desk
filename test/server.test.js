@@ -99,7 +99,7 @@ r = post('load', {});
 assert.deepStrictEqual(r.data.tasks.map(t => t.t), ['첫 일 둘째 줄', '손으로 쓴 일', '옛날에 끝낸 자랑', '옛날부터 밀린 일']);
 r = post('history', {});
 assert.deepStrictEqual(r.data.map(t => t.t), ['옛날에 끝낸 일', '옛날에 끝낸 자랑', '첫 일 둘째 줄']);   // 날짜순
-assert.deepStrictEqual(Object.keys(r.data[0]).sort(), ['d', 'id', 'k', 'out', 'p', 'r', 's', 'star', 't', 'y']);
+assert.deepStrictEqual(Object.keys(r.data[0]).sort(), ['act', 'd', 'id', 'k', 'out', 'p', 'prob', 'r', 's', 'star', 't', 'y']);
 // PC가 만든 작업 내역 파일이 있으면 끝낸 일 목록에 커밋을 얹어 준다. 서버는 그 파일을 읽기만 한다
 const gitFile = root.createFile('작업 내역.md', '- 2020-01-01 a1b2c3d 게임 | feat : 아주 옛날 커밋\n');
 gitFile.setContent = () => { throw new Error('작업 내역은 읽기만 한다'); };

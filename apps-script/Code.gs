@@ -290,7 +290,7 @@ const ACTIONS = {
     // PC가 깃 기록에서 만든 작업 내역 파일이 있으면 커밋도 끝낸 일로 얹는다. 그 파일은 읽기만 한다
     const commits = parseCommits(readText_(folder, GIT_FILE) || '');
     return rows_(text, 'tasks').filter(function (t) { return t.s === DONE; })
-      .map(function (o) { return { id: o.id, t: o.t, d: o.d, p: o.p, y: o.y, k: o.k, r: o.r, out: o.out, star: o.star, s: o.s }; })
+      .map(function (o) { return { id: o.id, t: o.t, d: o.d, p: o.p, y: o.y, k: o.k, r: o.r, out: o.out, prob: o.prob, act: o.act, star: o.star, s: o.s }; })
       .concat(commits)
       .sort(function (x, y) { return (x.d || '') < (y.d || '') ? -1 : (x.d || '') > (y.d || '') ? 1 : 0; });
   },

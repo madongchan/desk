@@ -16,7 +16,7 @@ const T = [
   '- [ ] ',
   '',
 ].join('\n');
-const EMPTY = { d: null, s: '시작 전', p: null, y: null, r: null, c: null, k: null, star: null, detail: null, note: null, out: null, fin: null };
+const EMPTY = { d: null, s: '시작 전', p: null, y: null, r: null, c: null, k: null, star: null, detail: null, note: null, out: null, fin: null, prob: null, act: null };
 
 // 읽기: 항목 줄 + 들여쓴 "이름:: 값" 줄. 체크된 줄은 상태가 완료다. 쓰다 만 빈 체크 줄은 건너뛴다
 const rows = N.listRecords(T, 'tasks');
@@ -49,6 +49,13 @@ const v = N.updateRecord(T, 'tasks', 'aaaaaa', { detail: '첫 줄\n둘째 줄', 
 assert.ok(v.includes('    세부:: "첫 줄\\n둘째 줄"\n'));
 const back = N.listRecords(v, 'tasks')[0];
 assert.deepStrictEqual([back.detail, back.note, back.star, back.out], ['첫 줄\n둘째 줄', 'true', true, '  앞 공백']);
+
+// ⭐ 경험 근거 세 칸: 문제·판단·실행은 제 이름 줄로 적히고, 여러 줄도 그대로 돌아온다
+const w = N.updateRecord(T, 'tasks', 'aaaaaa', { prob: '저장 후 다시 열면 값이 사라짐', act: '원인: 직렬화 순서\n수정: 버전 필드 추가' });
+assert.ok(w.includes('    문제:: 저장 후 다시 열면 값이 사라짐\n'));
+assert.ok(w.includes('    판단·실행:: "원인: 직렬화 순서\\n수정: 버전 필드 추가"'));
+const wb = N.listRecords(w, 'tasks')[0];
+assert.deepStrictEqual([wb.prob, wb.act], ['저장 후 다시 열면 값이 사라짐', '원인: 직렬화 순서\n수정: 버전 필드 추가']);
 
 // 추가: 파일 끝에 붙는다
 assert.strictEqual(N.addRecord('', 'tasks', { t: 'x', d: '2026-11-24', s: '시작 전' }, 'nnnnnn'), '- [ ] x ^nnnnnn\n    날짜:: 2026-11-24\n');
