@@ -136,6 +136,13 @@ assert.deepStrictEqual(N.listRecords(dc0, 'doc')[0].job, []);
 assert.throws(() => N.updateRecord(dc, 'doc', 'dddddd', { job: ['a b', '\n- [ ] 끼워넣기'] }), /값 형식/);
 assert.throws(() => N.updateRecord(dc, 'doc', 'dddddd', { kind: ['목록이 아닌 항목'] }), /값 형식/);
 
+/* ── 지원처의 제출 경험: 화면이 JSON 한 줄로 적고, 글자 그대로 돌려받는다 ── */
+const evJson = JSON.stringify({ aaaaaa: '재현 절차로 원인을 찾았다', bbbbbb: '' });
+const jb = N.addRecord('', 'job', { n: '어느 회사', ev: evJson }, 'jjjjjj');
+assert.ok(jb.includes('    제출 경험:: ' + evJson + '\n'));
+assert.strictEqual(N.listRecords(jb, 'job')[0].ev, evJson);
+assert.deepStrictEqual(JSON.parse(N.listRecords(jb, 'job')[0].ev), { aaaaaa: '재현 절차로 원인을 찾았다', bbbbbb: '' });
+
 /* ── 작업 로그 읽기: 날짜별 기록으로 나누고 정리 안 된 문장을 고른다 ── */
 const LOG = ['머리말은 기록이 아니다', '', '## 2026-11-22 첫 기록', '', '고쳤다. 컴파일 에러 없음. 커밋은 안 함.', '',
   '## 2026-11-23 둘째 기록', '원인을 찾았다. 고칠지 사용자 확인 대기. 빌드에서는 확인하지 못했다.', '남은 문제: 강조가 꺼진다.', '',

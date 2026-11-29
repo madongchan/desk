@@ -32,7 +32,9 @@ const KINDS = {
     keys: { d: '지급일', g: '지급총액', ded: '공제총액', net: '실수령액', note: '비고' } },
   // 커리어: 지원처와 지원 서류. list: 번호 목록으로 드는 항목(쉼표로 이어 한 줄에 적는다)
   job: { file: '지원처.md', check: false, title: 'n',
-    keys: { role: '직무', st: '단계', d: '마감', link: '링크', memo: '메모', chk: '진행 체크', post: '공고 내용' } },
+    keys: { role: '직무', st: '단계', d: '마감', link: '링크', memo: '메모', chk: '진행 체크', post: '공고 내용',
+      // 제출에 넣을 ⭐ 경험과 경험마다 판단 근거 한 줄. 화면이 JSON 한 줄로 적는다
+      ev: '제출 경험' } },
   doc: { file: '지원 서류.md', check: false, num: ['lim', 'o'], list: ['job'],
     keys: { job: '지원처', kind: '종류', st: '상태', lim: '글자 제한', o: '순서', body: '내용', memo: '메모', file: '파일' } },
 };
