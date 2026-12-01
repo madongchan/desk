@@ -13,7 +13,7 @@
  */
 
 const TZ = 'Asia/Seoul';
-const VERSION = '2026-12-01b';
+const VERSION = '2026-12-01c';
 const WORK_FILE = '작업 목록.json';   // PC의 tools/sync-vault.js가 쓰는 파일. 서버는 읽기만 한다
 const DOC_FILE = '문서 목록.json';    // 문서 탭: 같은 프로그램이 볼트 전체를 훑어 쓴다(노트 경로와 노트끼리의 링크)
 const GIT_FILE = '작업 내역.md';   // PC의 tools/sync-git.js가 쓰는 파일. 서버는 읽기만 한다
@@ -42,7 +42,7 @@ function doPost(e) {
   try {
     if (!Object.prototype.hasOwnProperty.call(ACTIONS, req.action)) throw new Error('알 수 없는 동작: ' + req.action);
     // 화면은 저장할 일을 줄에 남겨 두고 끊기면 다시 보낸다. 같은 요청 번호(cid)가 다시 오면 처음 결과를 돌려줘 두 번 적지 않는다
-    const cid = req.args && typeof req.args.cid === 'string' && /^[A-Za-z0-9-]{8,40}$/.test(req.args.cid) ? 'cid:' + req.args.cid : null;
+    const cid = cidKey_(req.args && req.args.cid);
     const cache = cid ? CacheService.getScriptCache() : null;
     const hit = cache && cache.get(cid);
     if (hit) return out_({ ok: true, data: JSON.parse(hit) });
@@ -132,12 +132,28 @@ function findFile_(folder, name) {
 }
 
 /** 없으면 null. */
+// 묶음에 넣을 수 있는 동작: 화면의 저장 줄이 보내는 것들
+const BATCHABLE = ['add', 'update', 'trash', 'catDelete', 'habitToggle', 'memoToTask', 'eventAdd', 'mailAct'];
+function cidKey_(c) { return typeof c === 'string' && /^[A-Za-z0-9-]{8,40}$/.test(c) ? 'cid:' + c : null; }
+
+// 묶음(batch) 동안은 노트 파일을 드라이브 대신 여기서 읽고 고친다. 묶음이 끝나면 바뀐 파일만 한 번씩 쓴다
+let MEM_ = null;
+function memGet_(name, read) {
+  if (!Object.prototype.hasOwnProperty.call(MEM_, name)) MEM_[name] = { text: read(), dirty: false };
+  return MEM_[name].text;
+}
+function memFlush_(folder) {
+  const mem = MEM_; MEM_ = null;
+  Object.keys(mem).forEach(function (name) { if (mem[name].dirty) writeText_(folder, name, mem[name].text); });
+}
+
 function readText_(folder, name) {
-  const f = findFile_(folder, name);
-  return f ? f.getBlob().getDataAsString('UTF-8') : null;
+  const read = function () { const f = findFile_(folder, name); return f ? f.getBlob().getDataAsString('UTF-8') : null; };
+  return MEM_ ? memGet_(name, read) : read();
 }
 
 function writeText_(folder, name, text) {
+  if (MEM_) { MEM_[name] = { text: text, dirty: true }; return; }
   const f = findFile_(folder, name);
   if (f) f.setContent(text);
   else folder.createFile(name, text, 'text/markdown');
@@ -151,6 +167,7 @@ function makeId_() {
 }
 
 function withLock_(fn) {
+  if (MEM_) return fn(); // 묶음이 이미 잠그고 있다
   const lock = LockService.getScriptLock();
   // 「모두 오늘로」처럼 요청 여러 개가 한꺼번에 오면 줄을 서야 한다. 넉넉히 기다린다
   lock.waitLock(30000);
@@ -162,6 +179,10 @@ function withLock_(fn) {
  * PC에서 손으로 쓴 줄에 번호가 없으면 붙여서 저장한다. 바뀐 게 없으면 쓰지 않는다.
  */
 function open_(folder, kind) {
+  if (MEM_) return memGet_(KINDS[kind].file, function () { return openFile_(folder, kind); });
+  return openFile_(folder, kind);
+}
+function openFile_(folder, kind) {
   const f = findFile_(folder, KINDS[kind].file);
   if (!f) return '';
   const was = f.getBlob().getDataAsString('UTF-8');
@@ -406,6 +427,37 @@ const ACTIONS = {
       const text = updateRecord(open_(folder, a.kind), a.kind, a.id, stampDone_(a.kind, Object.assign({}, a.fields)));
       writeText_(folder, KINDS[a.kind].file, text);
       return one_(text, a.kind, a.id);
+    });
+  },
+
+  /**
+   * 저장 묶음. 화면에 쌓인 저장 여러 건을 한 번의 요청, 한 번의 잠금으로 처리한다. 노트 파일은 파일마다 한 번 읽고 한 번 쓴다.
+   * ops: [{ cid, a: 동작 이름, x: 그 동작에 주는 값 }]. 일마다 { cid, ok, data } 또는 { cid, ok: false, error }를 돌려준다.
+   * 한 건이 거절돼도 나머지는 계속한다. 요청 번호 기록은 파일을 다 쓴 뒤에 남긴다(쓰기 전에 끊기면 다시 보낸 요청이 제대로 적히게)
+   */
+  batch: function (a, folder) {
+    const ops = Array.isArray(a.ops) ? a.ops : [];
+    if (!ops.length || ops.length > 50) throw new Error('묶음은 1~50건이어야 합니다');
+    const cache = CacheService.getScriptCache();
+    return withLock_(function () {
+      const out = [], put = {};
+      MEM_ = {};
+      try {
+        ops.forEach(function (o) {
+          o = o || {};
+          const key = cidKey_(o.cid), hit = key && cache.get(key);
+          if (hit) { out.push({ cid: o.cid, ok: true, data: JSON.parse(hit) }); return; }
+          try {
+            if (BATCHABLE.indexOf(o.a) < 0) throw new Error('묶어 보낼 수 없는 동작입니다: ' + o.a);
+            const data = ACTIONS[o.a](o.x || {}, folder);
+            out.push({ cid: o.cid, ok: true, data: data === undefined ? null : data });
+            if (key) put[key] = JSON.stringify(data === undefined ? null : data);
+          } catch (err) { out.push({ cid: o.cid, ok: false, error: String(err && err.message || err) }); }
+        });
+        memFlush_(folder);
+      } finally { MEM_ = null; }
+      Object.keys(put).forEach(function (k) { try { cache.put(k, put[k], 21600); } catch (e) { /* 결과가 커서 못 넣어도 저장은 끝났다 */ } });
+      return { results: out };
     });
   },
 

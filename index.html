@@ -810,15 +810,27 @@ function mutate(ops,okMsg){ops=[].concat(ops);if(!ops.length)return Promise.reso
   const p=new Promise(res=>WAIT.set(ops[ops.length-1].cid,res));pump();return p;
 }
 let pumping=false,pumpT=null,pumpTry=0;
+const BATCH_MAX=20; // 한 번에 묶어 보내는 저장 수(서버는 50건까지 받는다)
 async function pump(){
   if(pumping||!S.cfg||!S.data||!S.out.length)return;pumping=true;clearTimeout(pumpT);renderSync();
   let dropped=false,again=false;
-  while(S.out.length){const o=S.out[0];let r;
-    try{r=await api(o.a,Object.assign({cid:o.cid},o.x))}
-    catch(e){if(e.net){S.sync.err=e.message;pumpTry++;pumpT=setTimeout(pump,Math.min(60e3,2000*2**pumpTry));break} // 끊김: 줄을 두고 나중에
-      S.out.shift();saveOut();dropped=true;toast("옵시디언 저장 실패 · "+e.message,"bad");const w=WAIT.get(o.cid);WAIT.delete(o.cid);w&&w();continue}
-    S.out.shift();saveOut();pumpTry=0;S.sync.err=null;if(o.rf)again=true;
-    sent(o,r);const w=WAIT.get(o.cid);WAIT.delete(o.cid);w&&w(r);
+  // 한 일의 결과를 반영하고 줄에서 뺀다. 서버가 거절한 일은 알리고 빼기만 한다
+  const finish=(o,ok,r,err)=>{const i=S.out.indexOf(o);if(i>=0)S.out.splice(i,1);saveOut();
+    if(ok){if(o.rf)again=true;sent(o,r)}else{dropped=true;toast("옵시디언 저장 실패 · "+err,"bad")}
+    const w=WAIT.get(o.cid);WAIT.delete(o.cid);w&&w(ok?r:undefined)};
+  while(S.out.length){
+    // desk: 쌓인 일을 앞에서부터 최대 BATCH_MAX건씩 한 번의 요청으로 보낸다(서버가 파일마다 한 번만 읽고 쓴다).
+    // 아직 서버 번호가 없는 새 건(tmp)을 가리키는 일이 나오면 거기서 끊는다. 앞 묶음의 결과로 진짜 번호가 이어 붙은 뒤 다음 묶음으로 간다
+    const pack=[];for(const o of S.out){if(pack.length>=BATCH_MAX)break;if(pack.length&&/^tmp/.test(String(o.x&&o.x.id||"")))break;pack.push(o)}
+    try{
+      if(pack.length===1){const o=pack[0];let r;
+        try{r=await api(o.a,Object.assign({cid:o.cid},o.x))}catch(e){if(e.net)throw e;finish(o,false,null,e.message);continue}
+        finish(o,true,r)}
+      else{const res=(await api("batch",{ops:pack.map(o=>({cid:o.cid,a:o.a,x:o.x}))})).results||[];
+        pack.forEach((o,i)=>{const x=res[i]||{ok:false,error:"서버가 결과를 주지 않았습니다"};finish(o,x.ok,x.data,x.error)})}
+      pumpTry=0;S.sync.err=null;
+    }catch(e){if(!e.net){pack.forEach(o=>finish(o,false,null,e.message));continue} // 묶음 요청 자체가 거절됨
+      S.sync.err=e.message;pumpTry++;pumpT=setTimeout(pump,Math.min(60e3,2000*2**pumpTry));break} // 끊김: 줄을 두고 나중에
   }
   pumping=false;renderSync();
   if(dropped||again)refresh(true); // 거절된 일은 빼고 서버 값을 다시 받는다(그 일만 되돌아간다)

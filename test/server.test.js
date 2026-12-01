@@ -286,6 +286,35 @@ const k1 = post('add', { kind: 'tasks', fields: { t: '다시 보낸 업무' }, c
 assert.strictEqual(k1.id, k2.id);
 assert.strictEqual((text('할 일.md').match(/다시 보낸 업무/g) || []).length, 1);
 post('trash', { kind: 'tasks', id: k1.id });
+// 묶음: 쌓인 저장 여러 건을 한 번의 요청으로. 파일마다 한 번만 쓰고, 일마다 결과(또는 오류)를 돌려준다. 한 건이 거절돼도 나머지는 적힌다
+const tf = fileOf('할 일.md'), tfSet = tf.setContent;
+let writes = 0; tf.setContent = v => { writes++; return tfSet(v); };
+const b0 = post('add', { kind: 'tasks', fields: { t: '묶음 대상' } }).data.id;
+writes = 0;
+const pack = [
+  { cid: 'batch-0001', a: 'update', x: { kind: 'tasks', id: b0, fields: { s: '진행 중' } } },
+  { cid: 'batch-0002', a: 'update', x: { kind: 'tasks', id: b0, fields: { r: '상' } } },
+  { cid: 'batch-0003', a: 'update', x: { kind: 'tasks', id: 'zz9999', fields: { r: '상' } } },
+  { cid: 'batch-0004', a: 'add', x: { kind: 'tasks', fields: { t: '묶음으로 추가' } } },
+];
+r = post('batch', { ops: pack });
+assert.strictEqual(r.ok, true, r.error);
+assert.deepStrictEqual(r.data.results.map(x => [x.cid, x.ok]), [['batch-0001', true], ['batch-0002', true], ['batch-0003', false], ['batch-0004', true]]);
+assert.match(r.data.results[2].error, /찾을 수 없/);
+assert.strictEqual(writes, 1);
+let lt = post('load', {}).data.tasks, bt = lt.find(t => t.id === b0);
+assert.deepStrictEqual([bt.s, bt.r], ['진행 중', '상']);
+// 같은 묶음을 다시 보내도(끊겨서 다시 보낸 경우) 두 번 적지 않고 처음 결과를 돌려준다
+writes = 0;
+const again = post('batch', { ops: pack }).data.results;
+assert.strictEqual(again[3].data.id, r.data.results[3].data.id);
+assert.strictEqual((text('할 일.md').match(/묶음으로 추가/g) || []).length, 1);
+assert.strictEqual(writes, 0);
+// 묶을 수 없는 동작과 빈 묶음은 거절
+assert.strictEqual(post('batch', { ops: [{ cid: 'batch-0009', a: 'load', x: {} }] }).data.results[0].ok, false);
+assert.strictEqual(post('batch', { ops: [] }).ok, false);
+tf.setContent = tfSet;
+post('trash', { kind: 'tasks', id: b0 }); post('trash', { kind: 'tasks', id: r.data.results[3].data.id });
 // 지메일: 받은편지함 목록은 읽기에 딸려 오고, 본문과 처리와 공고 검색은 따로 요청한다
 r = post('load', {});
 assert.deepStrictEqual(r.data.mail.map(m => [m.id, m.subj, m.from, m.unread, m.n]), [['t1', '채용 공고 안내', '어느 회사', true, 1], ['t2', '(제목 없음)', 'f@example.com', false, 1]]);
