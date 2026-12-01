@@ -13,7 +13,7 @@
  */
 
 const TZ = 'Asia/Seoul';
-const VERSION = '2026-11-27e';
+const VERSION = '2026-12-01a';
 const WORK_FILE = '작업 목록.json';   // PC의 tools/sync-vault.js가 쓰는 파일. 서버는 읽기만 한다
 const DOC_FILE = '문서 목록.json';    // 문서 탭: 같은 프로그램이 볼트 전체를 훑어 쓴다(노트 경로와 노트끼리의 링크)
 const GIT_FILE = '작업 내역.md';   // PC의 tools/sync-git.js가 쓰는 파일. 서버는 읽기만 한다
@@ -25,6 +25,8 @@ const TRASH = '휴지통.md';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY_MS = 86400000;
+/** 업무의 카테고리 칸(「업무, wpc」)을 이름 목록으로. */
+function catNames_(p) { return String(p == null ? '' : p).split(',').map(function (s) { return s.trim(); }).filter(function (s) { return s; }); }
 
 /* ───────── 입구 ───────── */
 function doGet() {
@@ -39,7 +41,14 @@ function doPost(e) {
   if (gate) return out_({ ok: false, error: gate, auth: true });
   try {
     if (!Object.prototype.hasOwnProperty.call(ACTIONS, req.action)) throw new Error('알 수 없는 동작: ' + req.action);
-    return out_({ ok: true, data: ACTIONS[req.action](req.args || {}, todoFolder_()) });
+    // 화면은 저장할 일을 줄에 남겨 두고 끊기면 다시 보낸다. 같은 요청 번호(cid)가 다시 오면 처음 결과를 돌려줘 두 번 적지 않는다
+    const cid = req.args && typeof req.args.cid === 'string' && /^[A-Za-z0-9-]{8,40}$/.test(req.args.cid) ? 'cid:' + req.args.cid : null;
+    const cache = cid ? CacheService.getScriptCache() : null;
+    const hit = cache && cache.get(cid);
+    if (hit) return out_({ ok: true, data: JSON.parse(hit) });
+    const data = ACTIONS[req.action](req.args || {}, todoFolder_());
+    if (cache) { try { cache.put(cid, JSON.stringify(data === undefined ? null : data), 21600); } catch (e) { /* 결과가 커서 못 넣어도 저장은 이미 끝났다 */ } }
+    return out_({ ok: true, data: data });
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) });
   }
@@ -376,6 +385,8 @@ const ACTIONS = {
     if (a.kind === 'memo') fields.at = new Date().toISOString();
     if (a.kind === 'att') checkAtt_(fields);
     if (a.kind === 'pay') checkPay_(fields);
+    // 업무에는 카테고리를 쉼표로 이어 여러 개 적는다. 이름에 쉼표가 있으면 둘로 읽히므로 빈칸으로 바꾼다
+    if (a.kind === 'cat') fields.n = String(fields.n == null ? '' : fields.n).replace(/,/g, ' ');
     return withLock_(function () {
       // 카테고리는 이름이 곧 정체다. 이미 있으면 새로 적지 않고 있는 것을 돌려준다(저장이 겹쳐 두 번 청해도 하나만 남게)
       if (a.kind === 'cat') {
@@ -413,7 +424,13 @@ const ACTIONS = {
         cats = k.text; nc++;
         bin += '%% ' + ymd_(new Date()) + ' ' + KINDS.cat.file + '에서 지움 %%\n' + k.block;
       });
-      rows_(tasks, 'tasks').filter(function (t) { return t.p === n; }).forEach(function (t) { tasks = updateRecord(tasks, 'tasks', t.id, { p: null }); nt++; });
+      // 업무 하나에 카테고리가 여럿이면(「업무, wpc」) 지운 이름만 빼고 나머지는 남긴다
+      rows_(tasks, 'tasks').forEach(function (t) {
+        const ps = catNames_(t.p);
+        if (ps.indexOf(n) < 0) return;
+        const rest = ps.filter(function (x) { return x !== n; });
+        tasks = updateRecord(tasks, 'tasks', t.id, { p: rest.length ? rest.join(', ') : null }); nt++;
+      });
       // 휴지통을 먼저 쓴다. 중간에 끊겨도 건이 두 곳에 보일 뿐 사라지지 않는다
       if (nc) { writeText_(folder, TRASH, bin); writeText_(folder, KINDS.cat.file, cats); }
       if (nt) writeText_(folder, KINDS.tasks.file, tasks);
@@ -608,7 +625,9 @@ const ACTIONS = {
       if (!cur) throw new Error('항목을 찾을 수 없습니다');
       const days = String(cur.dates || '').split(',').map(function (s) { return s.trim(); }).filter(function (s) { return DATE_RE.test(s); });
       const at = days.indexOf(a.date);
-      if (at >= 0) days.splice(at, 1); else days.push(a.date);
+      // on을 보내면 그 상태로 맞춘다(같은 요청이 두 번 와도 뒤집히지 않게). 안 보내면 예전처럼 뒤집는다
+      const want = typeof a.on === 'boolean' ? a.on : at < 0;
+      if (want && at < 0) days.push(a.date); else if (!want && at >= 0) days.splice(at, 1);
       const oldest = addDays_(ymd_(new Date()), -400);
       const keep = days.filter(function (d) { return d >= oldest; }).sort();
       const text = updateRecord(was, 'habit', a.id, { dates: keep.join(',') });
@@ -629,14 +648,17 @@ const ACTIONS = {
     if (!title) throw new Error('일정 제목이 비었습니다');
     if (!DATE_RE.test(String(a.date))) throw new Error('날짜 형식이 잘못되었습니다');
     [a.start, a.end].forEach(function (t) { if (t && !TIME_RE.test(String(t))) throw new Error('시각 형식이 잘못되었습니다'); });
+    // 세부 내역은 구글 캘린더 일정의 설명으로 넣는다
+    const desc = a.desc == null ? '' : String(a.desc).slice(0, 8000);
+    const opt = desc ? { description: desc } : undefined;
     const cal = CalendarApp.getDefaultCalendar();
-    if (!a.start) cal.createAllDayEvent(title, new Date(a.date + 'T00:00:00+09:00'));
+    if (!a.start) cal.createAllDayEvent(title, new Date(a.date + 'T00:00:00+09:00'), opt);
     else {
       const start = new Date(a.date + 'T' + a.start + ':00+09:00');
       let end = new Date(a.date + 'T' + (a.end || a.start) + ':00+09:00');
       // 밤 11시대에 넣으면 화면이 끝 시각을 00시대로 보낸다. 끝이 시작보다 앞서면 다음 날이다
       if (end < start) end = new Date(end.getTime() + DAY_MS);
-      cal.createEvent(title, start, end);
+      cal.createEvent(title, start, end, opt);
     }
     return { ok: true };
   },

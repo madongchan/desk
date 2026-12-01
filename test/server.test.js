@@ -165,6 +165,10 @@ assert.strictEqual(post('habitToggle', { id: hid, date: daysAgo(1) }).data.dates
 assert.strictEqual(post('habitToggle', { id: hid, date: today }).data.dates, daysAgo(1));
 assert.strictEqual(post('habitToggle', { id: hid, date: '11/24' }).ok, false);
 assert.strictEqual(post('habitToggle', { id: 'nope00', date: today }).ok, false);
+// on을 보내면 그 상태로 맞춘다. 화면이 같은 체크를 다시 보내도 뒤집히지 않는다
+assert.strictEqual(post('habitToggle', { id: hid, date: today, on: true }).data.dates, daysAgo(1) + ',' + today);
+assert.strictEqual(post('habitToggle', { id: hid, date: today, on: true }).data.dates, daysAgo(1) + ',' + today);
+assert.strictEqual(post('habitToggle', { id: hid, date: today, on: false }).data.dates, daysAgo(1));
 post('habitToggle', { id: hid, date: daysAgo(500) });
 assert.strictEqual(post('load', {}).data.habits[0].dates, daysAgo(1));          // 400일 넘은 체크는 버린다
 assert.strictEqual(post('update', { kind: 'habit', id: hid, fields: { on: false } }).data.on, false);
@@ -268,6 +272,20 @@ assert.ok(!r.data.cats.some(c => c.n === '겹침'));
 assert.deepStrictEqual(r.data.tasks.filter(t => t.id === u1 || t.id === u2).map(t => [t.t, t.p || null]), [['겹침을 쓰는 업무 하나', null], ['겹침을 쓰는 업무 둘', null]]);
 assert.match(post('catDelete', { n: '' }).error, /카테고리 이름/);
 post('trash', { kind: 'tasks', id: u1 }); post('trash', { kind: 'tasks', id: u2 });
+// 업무 하나에 카테고리 여럿(「업무, wpc」). 하나를 지우면 그 이름만 빠진다
+const m1 = post('add', { kind: 'tasks', fields: { t: '두 카테고리 업무', p: '업무, wpc' } }).data.id;
+r = post('catDelete', { n: 'wpc' });
+assert.strictEqual(r.data.tasks, 1);
+assert.strictEqual(post('load', {}).data.tasks.find(t => t.id === m1).p, '업무');
+post('trash', { kind: 'tasks', id: m1 });
+// 카테고리 이름의 쉼표는 빈칸으로 바꾼다(업무에서 쉼표가 이름을 나누므로)
+assert.strictEqual(post('add', { kind: 'cat', fields: { n: '가,나' } }).data.n, '가 나');
+post('catDelete', { n: '가 나' });
+// 같은 요청 번호(cid)로 두 번 오면 한 건만 적고 처음 결과를 돌려준다(화면이 끊긴 저장을 다시 보낼 때)
+const k1 = post('add', { kind: 'tasks', fields: { t: '다시 보낸 업무' }, cid: 'resend-0001' }).data, k2 = post('add', { kind: 'tasks', fields: { t: '다시 보낸 업무' }, cid: 'resend-0001' }).data;
+assert.strictEqual(k1.id, k2.id);
+assert.strictEqual((text('할 일.md').match(/다시 보낸 업무/g) || []).length, 1);
+post('trash', { kind: 'tasks', id: k1.id });
 // 지메일: 받은편지함 목록은 읽기에 딸려 오고, 본문과 처리와 공고 검색은 따로 요청한다
 r = post('load', {});
 assert.deepStrictEqual(r.data.mail.map(m => [m.id, m.subj, m.from, m.unread, m.n]), [['t1', '채용 공고 안내', '어느 회사', true, 1], ['t2', '(제목 없음)', 'f@example.com', false, 1]]);
@@ -465,6 +483,9 @@ assert.deepStrictEqual(g.created(), [
 // 밤 11시대 일정: 화면이 끝 시각을 00:30으로 보낸다. 끝이 시작보다 앞서면 다음 날로 본다
 post('eventAdd', { title: '늦은 일', date: '2026-11-25', start: '23:30', end: '00:30' });
 assert.deepStrictEqual(g.created()[2], ['timed', '늦은 일', '2026-11-25T14:30:00.000Z', '2026-11-25T15:30:00.000Z']);
+// 세부 내역은 일정 설명으로 들어간다
+post('eventAdd', { title: '설명 있는 일', date: '2026-11-26', desc: '준비물: 노트북' });
+assert.deepStrictEqual(g.created()[3], ['allDay', '설명 있는 일', '2026-11-25T15:00:00.000Z', '준비물: 노트북']);
 
 // 캘린더를 못 읽어도 할 일은 나온다
 g.breakCalendar(true);

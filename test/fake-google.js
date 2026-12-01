@@ -65,8 +65,9 @@ function makeContext(root, props, files) {
       return [ev('e1', '회의', false, '2026-11-24T05:00:00Z', '2026-11-24T06:00:00Z'),
               ev('e2', '마감', true, '2026-11-24T15:00:00Z', '2026-11-25T15:00:00Z')];   // 서울 11/25 종일
     },
-    createAllDayEvent: (t, d) => created.push(['allDay', t, d.toISOString()]),
-    createEvent: (t, s, e) => created.push(['timed', t, s.toISOString(), e.toISOString()]),
+    // 설명(세부 내역)이 있으면 끝에 붙여 기록한다
+    createAllDayEvent: (t, d, o) => created.push(['allDay', t, d.toISOString()].concat(o && o.description ? [o.description] : [])),
+    createEvent: (t, s, e, o) => created.push(['timed', t, s.toISOString(), e.toISOString()].concat(o && o.description ? [o.description] : [])),
   };
   // 가짜 내 드라이브: 맨 위 > ObsidianFolder > (점검의 todo 폴더, log.md)
   const lookups = [], cache = {};
