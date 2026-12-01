@@ -373,7 +373,7 @@ assert.match(post('docNote', { path: 'entities/게임/Docs/구조.svg' }).error,
 // 문서 목록: PC가 쓴 파일에서 경로, 링크, 그림만 준다
 assert.match(post('docs', {}).error, /문서 목록이 없습니다/);
 const dfile = root.createFile('문서 목록.json', JSON.stringify({ at: 'T', docs: [{ path: 'entities/게임/저장 수정.md', m: 1, z: 2, refs: ['구조.svg'], links: [], imgs: ['entities/게임/Docs/구조.svg'] }] }));
-assert.deepStrictEqual(post('docs', {}).data, { at: 'T', ver: new Date(0).toISOString(), docs: [{ path: 'entities/게임/저장 수정.md', links: [], imgs: ['entities/게임/Docs/구조.svg'] }] });
+assert.deepStrictEqual(post('docs', {}).data, { at: 'T', ver: new Date(0).toISOString(), docs: [{ path: 'entities/게임/저장 수정.md', links: [], imgs: ['entities/게임/Docs/구조.svg'], m: 1 }] });
 // 목록의 판: 파일을 읽지 않고 드라이브에서 고친 시각만 준다. 목록 파일이 없으면 빈 글자
 dfile.getLastUpdated = () => new Date('2026-11-27T07:40:00Z');
 dfile.getBlob = () => { throw new Error('판만 물을 때는 글을 읽지 않는다'); };

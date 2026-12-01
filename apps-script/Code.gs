@@ -13,7 +13,7 @@
  */
 
 const TZ = 'Asia/Seoul';
-const VERSION = '2026-12-01a';
+const VERSION = '2026-12-01b';
 const WORK_FILE = '작업 목록.json';   // PC의 tools/sync-vault.js가 쓰는 파일. 서버는 읽기만 한다
 const DOC_FILE = '문서 목록.json';    // 문서 탭: 같은 프로그램이 볼트 전체를 훑어 쓴다(노트 경로와 노트끼리의 링크)
 const GIT_FILE = '작업 내역.md';   // PC의 tools/sync-git.js가 쓰는 파일. 서버는 읽기만 한다
@@ -486,7 +486,8 @@ const ACTIONS = {
     if (!got.text) throw new Error('문서 목록이 없습니다. PC에서 tools/sync-vault.js를 돌려 주세요');
     const idx = JSON.parse(got.text);
     if (!idx || !Array.isArray(idx.docs)) throw new Error('문서 목록 파일의 모양이 잘못되었습니다');
-    return { at: idx.at, ver: got.ver, docs: idx.docs.map(function (d) { return { path: d.path, links: d.links || [], imgs: d.imgs || [] }; }) };
+    // m: 노트를 고친 시각(문서 탭 탐색기의 「고친 날」과 최근 수정순 정렬)
+    return { at: idx.at, ver: got.ver, docs: idx.docs.map(function (d) { return { path: d.path, links: d.links || [], imgs: d.imgs || [], m: d.m || 0 }; }) };
   },
 
   /** 그림 하나. 작업 목록에 적힌 그림(노트가 쓰는 것, 또는 PC가 훑은 그림 목록)일 때만 읽는다. */
