@@ -668,7 +668,7 @@ const $=s=>document.querySelector(s);
 function h(tag,attrs,...kids){
   const el=document.createElement(tag);
   if(attrs)for(const k in attrs){const v=attrs[k];if(v==null||v===false)continue;
-    if(k.startsWith("on")&&typeof v==="function")el.addEventListener(k.slice(2),v);
+    if(k.startsWith("on")&&typeof v==="function"){el.addEventListener(k.slice(2),v);if(k==="oninput")el.__in=true} // __in: 치는 대로 초안에 담는 칸(다시 그려도 값이 남는다)
     else if(k==="class")el.className=v;else if(k==="style")el.style.cssText=v;else if(k==="html")el.innerHTML=v;
     else if(k==="value")el.value=v;else if(k==="checked")el.checked=!!v;else el.setAttribute(k,v===true?"":v)}
   const add=c=>{if(c==null||c===false)return;if(Array.isArray(c))c.forEach(add);else el.append(c.nodeType?c:document.createTextNode(String(c)))};
@@ -806,7 +806,7 @@ function applyOp(D,o){const x=o.x||{},L=k=>D[COLL[k]]=D[COLL[k]]||[];
 const WAIT=new Map(); // 요청 번호 → 끝나면 부를 함수(기기에는 남기지 않는다)
 function mutate(ops,okMsg){ops=[].concat(ops);if(!ops.length)return Promise.resolve();
   ops.forEach(o=>{o.cid=newCid();applyOp(S.data,o);S.out.push(o)});
-  saveOut();persist();render();if(okMsg)toast(okMsg);
+  saveOut();persist();renderSoon();if(okMsg)toast(okMsg);
   const p=new Promise(res=>WAIT.set(ops[ops.length-1].cid,res));pump();return p;
 }
 let pumping=false,pumpT=null,pumpTry=0;
@@ -831,9 +831,15 @@ function sent(o,r){const D=S.data;if(!D)return;
     if(l.some(y=>y.id===r.id))D[COLL[kind]]=l.filter(y=>y.id!==o.tmp); // 다시 불러온 목록에 이미 있으면 임시 건만 뺀다
     else replaceIn(l,o.tmp,r)}
   else if(r&&r.id&&COLL[kind]&&(o.a==="update"||o.a==="habitToggle")){const y=byId(D[COLL[kind]]||[],r.id);if(y)Object.assign(y,r)}
-  S.out.forEach(q=>applyOp(D,q));persist();render();
+  S.out.forEach(q=>applyOp(D,q));persist();renderSoon(true);
 }
 addEventListener("online",()=>{pumpTry=0;pump()});
+// desk: 글칸에 쓰는 중이면 화면을 다시 그리지 않는다. 다시 그리면 쓰던 칸이 데이터의 옛 값으로 새로 만들어지고 한글 조합도 끊긴다.
+// 미뤄 둔 것은 글칸을 떠날 때(focusout) 그린다. 저장 상태 표시만은 바로 바꾼다.
+// any=false(내가 누른 저장): 칸을 떠날 때 저장하는 칸(값이 화면에만 있다)을 쓰는 중일 때만 미룬다. 빠른 입력칸처럼 초안에 담는 칸은
+//   저장하며 일부러 비우므로 바로 그린다. any=true(늦게 온 서버 답): 어떤 글칸이든 쓰는 중이면 미룬다
+const editingField=()=>typing()&&!document.activeElement.__in;
+function renderSoon(any){if(any?typing():editingField()){S.pending=true;renderSync()}else render()}
 const persist=()=>{if(S.data)ls.set("desk:cache",S.data)};
 const byId=(arr,id)=>arr.find(x=>x.id===id);
 function replaceIn(arr,oldId,obj){if(obj&&obj.id&&obj.id!==oldId)MALIAS[oldId]=obj.id;const i=arr.findIndex(x=>x.id===oldId);if(i>=0)arr[i]=Object.assign(arr[i],obj);}
@@ -2410,6 +2416,9 @@ function motionPlay(snap){
 }
 function render(){
   const ae=document.activeElement,aeId=ae&&ae.id,selS=ae&&ae.selectionStart,selE=ae&&ae.selectionEnd;
+  // desk: 쓰고 있던 글칸의 값. 다시 그린 같은 칸에 돌려 넣는다(안 그러면 저장 전의 옛 값으로 되돌아간다)
+  // 초안에 담는 칸(__in)은 다시 그릴 때 초안에서 값을 받으므로 건드리지 않는다(저장하며 일부러 비운 값을 되살리지 않게)
+  const aeVal=ae&&aeId&&!ae.__in&&(ae.tagName==="TEXTAREA"||ae.tagName==="INPUT"&&/^(text|search|url|email|number|tel|)$/.test(ae.type||""))?ae.value:null;
   const layer=$("#layer");
   if(!S.data){$("#app").hidden=true;fill(layer,setupView());restore();return}
   const snap=motionSnap();
@@ -2443,7 +2452,9 @@ function render(){
   if(!S.help&&HELP[S.view]&&!HELP_SEEN.has(S.view)){S.help={v:S.view,i:0};HELP_SEEN.add(S.view);ls.set("desk:helpSeen",[...HELP_SEEN])}
   fill(layer,...[withGrip(sheetView()),dayModal(),paletteView(),quickModal(),diagView(),helpView()].filter(Boolean));
   renderSync();restore();motionPlay(snap);
-  function restore(){if(!aeId)return;const el=document.getElementById(aeId);if(el&&el!==document.activeElement){el.focus();try{if(selS!=null)el.setSelectionRange(selS,selE)}catch{}}}
+  function restore(){if(!aeId)return;const el=document.getElementById(aeId);if(!el)return;
+    if(aeVal!=null&&el.tagName===ae.tagName&&el.value!==aeVal)el.value=aeVal;
+    if(el!==document.activeElement){el.focus();try{if(selS!=null)el.setSelectionRange(selS,selE)}catch{}}}
 }
 function renderSync(){
   const el=$("#sync");if(!el)return;
