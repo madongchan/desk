@@ -142,6 +142,10 @@ const jb = N.addRecord('', 'job', { n: '어느 회사', ev: evJson }, 'jjjjjj');
 assert.ok(jb.includes('    제출 경험:: ' + evJson + '\n'));
 assert.strictEqual(N.listRecords(jb, 'job')[0].ev, evJson);
 assert.deepStrictEqual(JSON.parse(N.listRecords(jb, 'job')[0].ev), { aaaaaa: '재현 절차로 원인을 찾았다', bbbbbb: '' });
+// 지원일: 「지원 완료」로 옮긴 날을 날짜 그대로 적고 돌려받는다
+const ja = N.addRecord('', 'job', { n: '어느 회사', st: '지원 완료', ap: '2026-12-11' }, 'jaaaaa');
+assert.ok(ja.includes('    지원일:: 2026-12-11\n'));
+assert.strictEqual(N.listRecords(ja, 'job')[0].ap, '2026-12-11');
 
 /* ── 작업 로그 읽기: 날짜별 기록으로 나누고 정리 안 된 문장을 고른다 ── */
 const LOG = ['머리말은 기록이 아니다', '', '## 2026-11-22 첫 기록', '', '고쳤다. 컴파일 에러 없음. 커밋은 안 함.', '',

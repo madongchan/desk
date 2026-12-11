@@ -1642,6 +1642,8 @@ function payCard(){
 
 /* ═════════ desk: 원본에서 다시 옮겨 온 화면 (viewPf, viewJob) ═════════ */
 const STAGES=["관심","서류 준비","지원 완료","면접","합격","불합격","보류"];
+// desk: 단계를 바꿀 때 넣을 칸. 「지원 완료」로 처음 옮기면 그날을 지원일로 적는다(이미 있으면 두고, 시트에서 고칠 수 있다)
+const stageFields=(j,st)=>st==="지원 완료"&&!j.ap?{st,ap:TODAY()}:{st};
 const SCOL={"관심":"var(--gray)","서류 준비":"var(--yellow)","지원 완료":"var(--blue)","면접":"var(--purple)","합격":"var(--green)","불합격":"var(--red)","보류":"var(--brown)"};
 /* ═════════ desk: 게임잡 공고 — 게임 클라이언트 직무 공고를 내 조건 순으로 본다. 담은 공고만 저장한다 ═════════ */
 // 목록은 서버가 게임잡 목록 한 장과 공고별 조건 요약을 읽어 준 것이다. 이 화면에만 들고 저장하지 않는다
@@ -1727,9 +1729,9 @@ function jobsCard(){
   const js=S.data.jobs||[],main=STAGES.slice(0,5),rest=STAGES.slice(5);
   const col=st=>dropZone(h("div",{class:"col"},h("header",null,h("span",{class:"tag"},h("i",{style:`background:${SCOL[st]}`}),st),h("span",{class:"faint"},js.filter(j=>(j.st||"관심")===st).length)),
       js.filter(j=>(j.st||"관심")===st).sort((a,b)=>(a.d||"9")<(b.d||"9")?-1:1).map(j=>{const n=j.d?diff(dOf(j.d),TODAY()):null;
-        const el=h("button",{class:"kc",draggable:"true",onclick:()=>openSheet("jobs",j.id)},h("b",null,j.n||"(이름 없음)"),h("span",null,[j.role,j.d?(n<0?`마감 지남`:n===0?"오늘 마감":`D-${n}`):null,j.st==="서류 준비"?`서류 ${docsOf(j.id).filter(docDone).length}/${docsOf(j.id).length}`:null].filter(Boolean).join(" · ")||"—"));
+        const el=h("button",{class:"kc",draggable:"true",onclick:()=>openSheet("jobs",j.id)},h("b",null,j.n||"(이름 없음)"),h("span",null,[j.role,j.ap?"지원 "+dOf(j.ap).slice(5).replace("-","/"):j.d?(n<0?`마감 지남`:n===0?"오늘 마감":`D-${n}`):null,j.st==="서류 준비"?`서류 ${docsOf(j.id).filter(docDone).length}/${docsOf(j.id).length}`:null].filter(Boolean).join(" · ")||"—"));
         el.addEventListener("dragstart",e=>e.dataTransfer.setData("text/job",j.id));return el})),
-    id=>{const j=byId(S.data.jobs,id);if(j&&j.st!==st)mutate({a:"update",x:{kind:"job",id,fields:{st}}},`「${st}」 단계로 옮겼습니다`)},"text/job");
+    id=>{const j=byId(S.data.jobs,id);if(j&&j.st!==st)mutate({a:"update",x:{kind:"job",id,fields:stageFields(j,st)}},`「${st}」 단계로 옮겼습니다`)},"text/job");
   return card("지원 현황",{icon:"star",count:`진행 ${js.filter(j=>!["합격","불합격","보류"].includes(j.st)).length}곳`,right:h("span",{class:"faint",style:"font-size:11.5px"},"카드를 끌어 단계 이동")},
     // desk: 게임잡 공고 주소를 붙여 넣으면 그 한 장을 읽어 지원처로 넣는다(회사, 직무, 마감, 공고 내용. 그림 공고는 그림에서 글자를 읽는다)
     h("div",{class:"row"},draftIn("j-u",{placeholder:"게임잡 공고 주소 붙여 넣기 (…/Recruit/GI_Read/View?GI_No=…)",class:"in grow","aria-label":"게임잡 공고 주소",onkeydown:e=>{if(e.key==="Enter")jobFromUrl()}}),
@@ -1939,12 +1941,12 @@ function postView(j,up){
 function jobSheet(){
   const j=byId(S.data.jobs,S.sel.id);if(!j){S.sel=null;return null}
   const up=(f,msg)=>mutate({a:"update",x:{kind:"job",id:j.id,fields:f}},msg);
-  const fld=(label,id,key,attrs)=>h("div",{class:"field"},h("label",null,label),h(attrs&&attrs.rows?"textarea":"input",Object.assign({class:"in",id,value:(key==="d"?dOf(j[key]):j[key])||"",onchange:e=>up({[key]:e.target.value||null},"저장했습니다")},attrs||{})));
+  const fld=(label,id,key,attrs)=>h("div",{class:"field"},h("label",null,label),h(attrs&&attrs.rows?"textarea":"input",Object.assign({class:"in",id,value:(key==="d"||key==="ap"?dOf(j[key]):j[key])||"",onchange:e=>up({[key]:e.target.value||null},"저장했습니다")},attrs||{})));
   return h("aside",{class:"sheet","data-k":"sheet","aria-label":"지원처 자세히"},
     h("header",null,h("b",null,"커리어"),j.u?h("a",{class:"btn ghost sm",href:j.u,target:"_blank",rel:"noopener"},"옵시디언에서 열기",ic("ext")):null,h("button",{class:"icon-btn","aria-label":"닫기",onclick:closeSheet},ic("x"))),
     h("div",{class:"bd"},h("textarea",{class:"title",id:"js-n",rows:"1",value:j.n||"",onchange:e=>up({n:e.target.value},"저장했습니다")}),
-      h("div",{class:"field"},h("label",null,"단계"),h("div",{class:"chips"},STAGES.map(s=>h("button",{class:"chip","aria-pressed":String(j.st===s),onclick:()=>up({st:s})},h("i",{style:`display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:${SCOL[s]}`}),s)))),
-      fld("직무","js-r","role"),fld("마감","js-d","d",{type:"date"}),fld("공고 링크","js-l","link",{type:"url",placeholder:"https://"}),
+      h("div",{class:"field"},h("label",null,"단계"),h("div",{class:"chips"},STAGES.map(s=>h("button",{class:"chip","aria-pressed":String(j.st===s),onclick:()=>up(stageFields(j,s))},h("i",{style:`display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:${SCOL[s]}`}),s)))),
+      fld("직무","js-r","role"),fld("마감","js-d","d",{type:"date"}),fld("지원일","js-a","ap",{type:"date"}),fld("공고 링크","js-l","link",{type:"url",placeholder:"https://"}),
       j.link?h("a",{class:"btn ghost sm",href:j.link,target:"_blank",rel:"noopener",style:"justify-self:start"},"공고 열기",ic("ext")):null,
       h("div",{class:"field"},h("label",null,"공고 원문"),h("textarea",{class:"in",id:"js-p",rows:"6",maxlength:"1900",value:j.post||"",placeholder:"주요 업무 / 자격 요건 / 우대 사항을 제목 줄째 붙여 넣으세요",onchange:e=>up({post:e.target.value.slice(0,1900)||null},"저장했습니다")})),postView(j,up),
       h("div",{class:"field"},h("label",null,`지원 체크리스트 ${jobCk(j).length}/${JOB_CK.length}`),h("div",{class:"chips"},JOB_CK.map((n,i)=>{const on=jobCk(j).includes(i);return h("button",{class:"chip","aria-pressed":String(on),onclick:()=>{const c=new Set(jobCk(j));on?c.delete(i):c.add(i);up({chk:[...c].sort((a,b)=>a-b).join(",")},"저장했습니다")}},n)}))),
