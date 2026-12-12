@@ -1706,7 +1706,19 @@ function gjScore(x,P){
   if(military){s-=10;why.unshift(["병역특례 대상만","b"])}
   const server=!/서버/.test(P.duty||"")&&/서버|server|백엔드|backend|인프라|devops|웹 ?애플리케이션|웹 ?개발|프론트엔드|frontend|inference/i.test(role)&&!/클라이언트|client/i.test(role);
   if(server){s-=10;why.unshift(["서버·웹 직무","b"])}
-  return {s,why,tier:!game||off||nondev||military||server?"낮음":s>=6?"잘 맞음":s>=3?"보통":"낮음"};
+  // 금방 없어질 수 있는 회사: 대기업 계열·상장·중견이 아니면서 사원 30명 미만이거나 세운 지 3년이 안 된 곳(아래 예외), 업종이 게임·소프트웨어가 아닌 곳,
+  // 회사 페이지를 읽었는데 설립·사원 수가 하나도 없는 곳(사람인에 정보를 안 낸 아주 작은 회사가 많다). 오래갈 회사(계열사·상장·중견)는 표시해 둔다
+  const kind=inf["기업형태"]||"",big=/대기업|계열사|자회사|중견|코스피|코스닥|유가증권/.test(kind),yr=parseInt(inf["설립"]),age=yr?new Date().getFullYear()-yr:null;
+  const em=/([\d,]+)/.exec(inf["사원수"]||""),emp=em?+em[1].replace(/,/g,""):null,ind=inf["업종"]||"";
+  const notGame=ind&&!/게임|소프트웨어|컨텐츠|콘텐츠|애니메이션|포털|응용|정보통신|모바일|app|앱|\bit\b/i.test(ind);
+  const unknown=inf["회사 정보"]&&!yr&&emp===null;
+  // 사원 수가 적어도 10년 넘게 버틴 회사, 새로 세웠어도 100명 넘는 회사(큰 회사에서 갈라져 나온 곳)는 작은 회사로 보지 않는다
+  const small=!big&&(notGame||unknown||(emp!==null&&emp<30&&(age===null||age<10))||(age!==null&&age<3&&(emp===null||emp<100)));
+  const co=[yr?(age<1?"올해 설립":"설립 "+(age+1)+"년차"):"",emp!==null?(inf["사원수"]||"").replace(/\s+/g,""):""].filter(Boolean).join(" · ");
+  if(small){s-=10;why.unshift([notGame?"게임 외 회사 · "+ind:unknown?"회사 정보 없음":"작은 회사 · "+co,"b"])}
+  else if(big)why.push([kind.replace(/^비상장\s*/,"").replace(/^\((.*)\)$/,"$1")+(co?" · "+co:""),"g"]);
+  else if(co)why.push([co,""]);
+  return {s,why,tier:!game||off||nondev||military||server||small?"낮음":s>=6?"잘 맞음":s>=3?"보통":"낮음"};
 }
 async function gjRead(x){
   const G=S.gj;if(G.body[x.no])return G.body[x.no];if(G.busyNo)return null;
@@ -1735,7 +1747,7 @@ function gjCard(){
   if(!G.d)return card("채용 공고",{icon:"news",count:"불러오는 중…"},h("div",{class:"empty"},GJ_SITE[GJP.site].map(s=>SITE_NAME[s]).join("·")+"에서 「"+GJP.duty+"」 공고를 읽는 중입니다. 처음에는 20초쯤 걸립니다."),pref);
   const rows=G.d.rows.map((x,i)=>Object.assign({i,sc:gjScore(x,GJP),saved:(S.data.jobs||[]).some(j=>j.link===x.link)},x)).sort((a,b)=>b.sc.s-a.sc.s||a.i-b.i);
   const fresh=rows.filter(x=>G.fresh[x.no]).length,good=rows.filter(x=>x.sc.tier==="잘 맞음").length;
-  const INFO=["엔진","경력","학력","고용형태","급여","직급/직책","모집인원","모집분야","키워드","게임분야","대표게임","근무지역","마감일"];
+  const INFO=["엔진","설립","사원수","기업형태","업종","경력","학력","고용형태","급여","직급/직책","모집인원","모집분야","키워드","게임분야","대표게임","근무지역","마감일"];
   return card("채용 공고",{icon:"news",count:GJP.site+" · "+GJP.duty+" "+rows.length+"건 · 잘 맞음 "+good+"건"+(fresh?" · 새 공고 "+fresh+"건":""),
       right:h("button",{class:"btn ghost sm","aria-label":"다시 읽기",title:"목록 "+agoTxt(G.d.at)+" 기준",onclick:()=>gjLoad(true)},ic("refresh"))},pref,
     G.d.bad&&G.d.bad.length?h("div",{class:"banner"},"읽지 못한 사이트가 있습니다: "+G.d.bad.join(" · ")):null,
@@ -1755,7 +1767,7 @@ function gjCard(){
           bd?h("div",null,h("div",{class:"faint",style:"font-size:12px;margin-bottom:4px"},bd.read.images?"그림 "+bd.read.images+"장에서 읽은 글입니다. 꾸밈 글자가 섞일 수 있습니다.":bd.read.text?"공고에 적힌 글입니다.":"공고 내용을 읽지 못했습니다."+(bd.read.error?" ("+bd.read.error+")":"")),
             h("p",{style:"white-space:pre-wrap;font-size:13px;line-height:1.7;margin:0;overflow-wrap:anywhere"},bd.fields.post)):null):null)})),
     rows.length>G.n?h("button",{class:"btn",onclick:()=>{G.n+=15;render()}},"더 보기 ("+(rows.length-G.n)+"건 남음)"):null,
-    h("div",{class:"faint",style:"font-size:12px"},"순서는 게임 공고를 먼저, 그다음 고른 엔진, 지역, 내 경력으로 매깁니다. 공고 본문에 다른 엔진만 적힌 공고는 「엔진 다름」, 보안·아트·기획처럼 개발이 아닌 직무, 서버·웹만 뽑는 직무, 병역특례 대상만 뽑는 공고도 내립니다. 요구 경력이 내 경력보다 높아도 빼지 않습니다. 목록은 저장하지 않고, 「지원 현황에 담기」를 누른 공고만 저장합니다."));
+    h("div",{class:"faint",style:"font-size:12px"},"순서는 게임 공고를 먼저, 그다음 고른 엔진, 지역, 내 경력으로 매깁니다. 공고 본문에 다른 엔진만 적힌 공고는 「엔진 다름」, 보안·아트·기획처럼 개발이 아닌 직무, 서버·웹만 뽑는 직무, 병역특례 대상만 뽑는 공고, 금방 없어질 수 있는 회사(대기업 계열·상장·중견이 아니면서 사원 30명 미만(10년 넘은 곳 빼고)이거나 세운 지 3년이 안 된 100명 미만 회사, 게임이 본업이 아닌 곳)도 내립니다. 요구 경력이 내 경력보다 높아도 빼지 않습니다. 목록은 저장하지 않고, 「지원 현황에 담기」를 누른 공고만 저장합니다."));
 }
 
 function jobsCard(){

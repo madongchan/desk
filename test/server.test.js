@@ -510,6 +510,16 @@ assert.deepStrictEqual(r.data.rows, [{ no: 'sr-555', n: '어느게임즈', role:
 // 공고 본문에 적힌 엔진을 뽑아 둔다. 글이 거의 없는 본문(그림 공고)은 모른다고 보고 넣지 않는다
 g.web[SR + '/zf_user/jobs/relay/view-detail?rec_idx=555'] = { text: '<div><p>담당 업무: 클라이언트 유지 보수</p><p>자격 요건: C++와 Unreal Engine 5로 출시 경험</p>' + '<p>근무 안내</p>'.repeat(40) + '</div>' };
 assert.strictEqual(post('jobList', { site: 'saramin' }).data.rows[0].info['엔진'], 'Unreal, C++');
+// 사람인 회사 정보는 목록의 회사 번호로 회사 페이지를 읽는다. 같은 회사 공고가 둘이어도 한 번만 읽는다
+g.web[SR + '/zf_user/search/recruit?recruitPageCount=40&searchword=' + encodeURIComponent('게임 AI')] = { text: [601, 602].map(n =>
+  '<div class="item_recruit" value="' + n + '"><h2 class="job_tit"><a title="게임 클라이언트 ' + n + '" href="/x">x</a></h2>' +
+  '<strong class="corp_name"><a href="/zf_user/company-info/view?csn=QUJD%3D&amp;popup_yn=y">작은게임즈</a></strong></div>').join('') };
+let coReads = 0;
+g.web[SR + '/zf_user/company-info/view?csn=' + encodeURIComponent('QUJD=')] = { get text() { coReads++; return '<p>2025년 3월 1일 설립</p><p>12 명</p><p>출처: 국민연금</p><p>사원수</p>'; } };
+r = post('jobList', { site: 'saramin', duty: 3 });
+assert.strictEqual(r.ok, true, r.error);
+assert.deepStrictEqual(r.data.rows.map(x => [x.info['설립'], x.info['사원수'], x.csn]), [['2025년', '12명', undefined], ['2025년', '12명', undefined]]);
+assert.strictEqual(coReads, 1);
 assert.match(post('jobList', { site: 'jobkorea', duty: 16 }).error, /잡코리아 목록을 읽지 못했습니다/);
 g.web[JK + '/Search/?tabType=recruit&stext=' + encodeURIComponent('게임 서버')] = { text: '<div data-sentry-component="CardJob"><a href="https://www.jobkorea.co.kr/Recruit/GI_Read/321?x=1">' +
   '<span>탄탄한 중견기업</span><span>스크랩</span><span>서버 프로그래머</span></a><span>다른게임즈</span><span>경기 성남시</span><span>게임개발자</span><span>즉시 지원</span><span>경력2년↑</span></div>' };

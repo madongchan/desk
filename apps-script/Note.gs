@@ -378,6 +378,7 @@ function parseSaraminList(html) {
     seen[id[1]] = true;
     const title = /<h2 class="job_tit">\s*<a[^>]*title="([^"]*)"/.exec(p);
     const corp = /<strong class="corp_name">\s*<a[^>]*>([\s\S]*?)<\/a>/.exec(p);
+    const csn = /<strong class="corp_name">\s*<a[^>]*csn=([A-Za-z0-9%=]+)/.exec(p);   // 회사 정보 페이지 번호(설립·사원 수는 그 페이지에 있다)
     const cond = /<div class="job_condition">([\s\S]*?)<\/div>/.exec(p);
     const spans = cond ? (cond[1].match(/<span>[\s\S]*?<\/span>/g) || []).map(txt) : [];
     const sector = /<div class="job_sector">([\s\S]*?)<span class="job_day">/.exec(p);
@@ -388,7 +389,7 @@ function parseSaraminList(html) {
     if (sector) info['키워드'] = txt(sector[1]).replace(/\s*외$/, '');
     if (spans[0]) info['근무지역'] = spans[0];
     out.push({ no: 'sr-' + id[1], n: corp ? txt(corp[1]) : '', role: title ? txt(title[1]) : '', duty: info['키워드'] || '', plat: '', area: spans[0] || '',
-      end: end ? txt(end[1]) : '', info: info });
+      end: end ? txt(end[1]) : '', info: info, csn: csn ? decodeURIComponent(csn[1]) : '' });
   });
   return out;
 }
@@ -444,6 +445,28 @@ function parseOgJob(html, bodyHtml) {
  * 공고 본문 글에 나온 엔진·언어 이름. 화면이 고른 엔진과 다른 공고를 내릴 때 쓴다(목록의 직무 꼬리표는 회사가 아무렇게나 붙여서 믿지 않는다).
  * 그림으로 올린 공고처럼 글이 거의 없으면 모른다는 뜻으로 null을 준다.
  */
+/**
+ * 회사가 오래갈지 볼 단서(설립 연도, 사원 수, 기업 형태, 업종)를 공고·회사 페이지 글에서 뽑는다. 사이트마다 적는 모양이 달라 셋을 다 본다.
+ * 게임잡 공고 「설립연도 2020년 사원수 280 명 … 기업형태 비상장(대기업 계열사·자회사)」, 잡코리아 공고 「설립 24년차 … 사원수 50명 이하 기업구분 중소기업 (비상장) 산업(업종) …」,
+ * 사람인 회사 페이지 「2025년 11월 6일 설립 … 15 명 출처: 국민연금 사원수 … 업종 …」. 처음 나온 것만 쓴다(아래쪽은 다른 회사 추천 칸이다).
+ * 하나도 못 찾으면 빈 객체를 돌려준다.
+ */
+function jobCompany(html, year) {
+  const t = htmlText_(html).replace(/\n/g, ' '), out = {}, now = year || new Date().getFullYear();
+  const pick = function (re) { const m = re.exec(t); return m ? m : null; };
+  let m = pick(/설립연도\s*(\d{4})\s*년/) || pick(/(\d{4})년\s*\d{1,2}월\s*\d{1,2}일\s*설립/);
+  if (m) out['설립'] = m[1] + '년';
+  else if ((m = pick(/설립\s*(\d{1,3})\s*년차/))) out['설립'] = (now - Number(m[1]) + 1) + '년';
+  m = pick(/사원수\s*([\d,]+)\s*명(?!\s*(?:이하|이상))/) || pick(/([\d,]+)\s*명\s*출처\s*:\s*국민연금\s*사원수/);
+  if (m) out['사원수'] = m[1].replace(/,/g, '') + '명';
+  else if ((m = pick(/사원수\s*([\d,]+\s*(?:~\s*[\d,]+\s*명|명\s*(?:이하|이상)))/))) out['사원수'] = m[1].replace(/\s+/g, ' ');
+  m = pick(/기업형태\s*((?:비상장|상장|코스피|코스닥)?\s*\([^)]*\)\)?)/) || pick(/기업구분\s*(\S+\s*\([^)]*\))/) || pick(/(대기업|중견기업|중소기업|스타트업)\s*기업형태/);
+  if (m) out['기업형태'] = m[1].trim();
+  m = pick(/산업\(업종\)\s*(\S+)/) || pick(/업종\s+(.+?)\s+(?:대표자명|대표자|지도보기|홈페이지|사업내용|주소)/);
+  if (m) out['업종'] = m[1].trim().slice(0, 40);
+  return out;
+}
+
 function jobEngines(html) {
   const t = htmlText_(html).toLowerCase();
   if (t.length < 200) return null;
@@ -465,6 +488,6 @@ function jobImages(bodyHtml) {
 if (typeof module !== 'undefined') {
   module.exports = {
     KINDS: KINDS, listRecords: listRecords, ensureIds: ensureIds, addRecord: addRecord,
-    updateRecord: updateRecord, takeRecord: takeRecord, cleanTitle: cleanTitle, parseLog: parseLog, parseCommits: parseCommits, parseJobPage: parseJobPage, jobImages: jobImages, parseJobList: parseJobList, parseSaraminList: parseSaraminList, parseJobkoreaList: parseJobkoreaList, parseOgJob: parseOgJob, jobEngines: jobEngines,
+    updateRecord: updateRecord, takeRecord: takeRecord, cleanTitle: cleanTitle, parseLog: parseLog, parseCommits: parseCommits, parseJobPage: parseJobPage, jobImages: jobImages, jobCompany: jobCompany, parseJobList: parseJobList, parseSaraminList: parseSaraminList, parseJobkoreaList: parseJobkoreaList, parseOgJob: parseOgJob, jobEngines: jobEngines,
   };
 }

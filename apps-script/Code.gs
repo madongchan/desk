@@ -216,6 +216,7 @@ const SR_LIST_URL = 'https://www.saramin.co.kr/zf_user/search/recruit?recruitPag
 const SR_VIEW_URL = 'https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=';
 const JK_LIST_URL = 'https://www.jobkorea.co.kr/Search/?tabType=recruit&stext=';
 const JK_VIEW_URL = 'https://www.jobkorea.co.kr/Recruit/GI_Read/';
+const SR_CO_URL = 'https://www.saramin.co.kr/zf_user/company-info/view?csn=';
 // 사람인·잡코리아 공고 한 장의 주소. 게임잡과 같이 번호만 뽑아 서버가 주소를 다시 만든다
 const SR_URL_RE = /^https?:\/\/(?:www\.)?saramin\.co\.kr\/zf_user\/jobs\/(?:relay\/)?view\?(?:[^#\s]*&)?rec_idx=(\d{1,12})(?:[&#][^\s]*)?$/i;
 const JK_URL_RE = /^https?:\/\/(?:www\.)?jobkorea\.co\.kr\/Recruit\/GI_Read\/(\d{1,12})(?:[?#][^\s]*)?$/i;
@@ -629,25 +630,51 @@ const ACTIONS = {
     const id = function (r) { return gj ? r.no : r.no.slice(3); };
     const body = function (r) { return gj ? 'https://www.gamejob.co.kr/Recruit/GI_Read_Comt_Ifrm?gno=' + r.no
       : sr ? 'https://www.saramin.co.kr/zf_user/jobs/relay/view-detail?rec_idx=' + id(r) : 'https://www.jobkorea.co.kr/Recruit/GI_Read_Comt_Ifrm?Gno=' + id(r); };
-    const cache = CacheService.getScriptCache(), key = function (r) { return (gj ? 'gj2:' : '') + r.no; }, need = [];
+    // 회사 정보(설립·사원 수·기업 형태·업종)까지 읽게 바뀌어 기억 칸 이름을 바꿨다(옛 기억에는 회사 정보가 없다)
+    const cache = CacheService.getScriptCache(), key = function (r) { return 'j3:' + r.no; }, need = [];
     rows.forEach(function (r) {
       r.link = (gj ? JOB_VIEW_URL : sr ? SR_VIEW_URL : JK_VIEW_URL) + id(r);
       const c = cache.get(key(r));
       if (c) r.info = Object.assign(r.info || {}, JSON.parse(c)); else need.push(r);
     });
-    // 다섯 공고씩 끊어 읽는다. 게임잡은 조건 요약(공고 페이지)도 함께 읽는다. 읽은 것은 6시간 기억해 둔다
+    // 다섯 공고씩 끊어 읽는다. 게임잡·잡코리아는 공고 페이지도 함께 읽는다(게임잡은 조건 요약, 둘 다 회사 설립·사원 수). 읽은 것은 6시간 기억해 둔다
+    const page = gj || !sr, fetch5 = function (reqs) {
+      return UrlFetchApp.fetchAll(reqs).map(function (p) { return p.getResponseCode() === 200 ? p.getContentText('UTF-8') : ''; });
+    };
     for (let i = 0; i < need.length; i += 5) {
       const part = need.slice(i, i + 5), reqs = [];
       if (i) Utilities.sleep(300);
-      part.forEach(function (r) { if (gj) reqs.push({ url: r.link, muteHttpExceptions: true }); reqs.push({ url: body(r), muteHttpExceptions: true }); });
-      const resps = UrlFetchApp.fetchAll(reqs).map(function (p) { return p.getResponseCode() === 200 ? p.getContentText('UTF-8') : ''; });
+      part.forEach(function (r) { if (page) reqs.push({ url: r.link, muteHttpExceptions: true }); reqs.push({ url: body(r), muteHttpExceptions: true }); });
+      const resps = fetch5(reqs);
       part.forEach(function (r, k) {
-        const page = gj ? resps[2 * k] : '', text = resps[gj ? 2 * k + 1 : k], add = gj && page ? parseJobPage(page, '').info : {};
+        const pg = page ? resps[2 * k] : '', text = resps[page ? 2 * k + 1 : k];
+        const add = Object.assign(gj && pg ? parseJobPage(pg, '').info : {}, pg ? jobCompany(pg) : {});
+        if (pg) add['회사 정보'] = '읽음';   // 읽었는데 설립·사원 수가 없으면 화면이 「회사 정보 없음」으로 본다
         const eng = text ? jobEngines(text) : null;
         if (eng !== null) add['엔진'] = eng;
         r.info = Object.assign(r.info || {}, add);
         if (Object.keys(add).length) cache.put(key(r), JSON.stringify(add), 21600);
       });
+    }
+    // 사람인은 회사 정보가 회사 페이지에 따로 있다. 같은 회사는 한 번만 읽고 하루 기억한다
+    if (sr) {
+      const co = {}, ask = [];
+      rows.forEach(function (r) {
+        if (!r.csn || has_(co, r.csn)) return;
+        const c = cache.get('co:' + r.csn);
+        co[r.csn] = c ? JSON.parse(c) : null;
+        if (!c) ask.push(r.csn);
+      });
+      for (let i = 0; i < ask.length; i += 5) {
+        if (i) Utilities.sleep(300);
+        const part = ask.slice(i, i + 5);
+        fetch5(part.map(function (c) { return { url: SR_CO_URL + encodeURIComponent(c), muteHttpExceptions: true }; })).forEach(function (h, k) {
+          if (!h) return;
+          co[part[k]] = jobCompany(h);
+          cache.put('co:' + part[k], JSON.stringify(co[part[k]]), 86400);
+        });
+      }
+      rows.forEach(function (r) { if (r.csn && co[r.csn]) r.info = Object.assign(r.info || {}, co[r.csn], { '회사 정보': '읽음' }); delete r.csn; });
     }
     return { at: new Date().toISOString(), rows: rows };
   },

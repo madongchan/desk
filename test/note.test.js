@@ -210,6 +210,14 @@ assert.strictEqual(N.jobEngines('<p>유니티와 C#으로 모바일 게임 개�
 assert.strictEqual(N.jobEngines('<p>UE5, c++ 클라이언트</p>' + pad), 'Unreal, C++');
 assert.strictEqual(N.jobEngines(pad), '');
 assert.strictEqual(N.jobEngines('<img src="a.png">'), null);
+// 회사 정보: 사이트마다 적는 모양이 달라도 설립 연도·사원 수·기업 형태·업종을 같은 칸으로 뽑는다
+assert.deepStrictEqual(N.jobCompany('<dt>설립연도</dt><dd>2020년</dd><dt>사원수</dt><dd>280 명</dd><dt>기업형태</dt><dd>비상장(대기업 계열사·자회사)</dd>', 2026),
+  { '설립': '2020년', '사원수': '280명', '기업형태': '비상장(대기업 계열사·자회사)' });
+assert.deepStrictEqual(N.jobCompany('<span>설립 24년차</span><dt>사원수</dt><dd>50명 이하</dd><dt>기업구분</dt><dd>중소기업 (비상장)</dd><dt>산업(업종)</dt><dd>솔루션·SI</dd>', 2026),
+  { '설립': '2003년', '사원수': '50명 이하', '기업형태': '중소기업 (비상장)', '업종': '솔루션·SI' });
+assert.deepStrictEqual(N.jobCompany('<p>2025년 11월 6일 설립</p><p>중소기업</p><p>기업형태</p><p>15 명</p><p>출처: 국민연금</p><p>사원수</p><dt>업종</dt><dd>게임 소프트웨어 개발</dd><dt>대표자명</dt>', 2026),
+  { '설립': '2025년', '사원수': '15명', '기업형태': '중소기업', '업종': '게임 소프트웨어 개발' });
+assert.deepStrictEqual(N.jobCompany('<p>회사 소개 없음</p>'), {});
 // 본문에 넣은 그림의 주소를 뽑는다. https만, 겹친 것은 한 번만, 네 장까지
 assert.deepStrictEqual(N.jobImages('<img src="https://a.example/1.jpg" alt="x"><IMG class="k" src=\'//b.example/2.png\'><img src="http://c.example/3.jpg"><img src="https://a.example/1.jpg"><img src="/rel.png">'),
   ['https://a.example/1.jpg', 'https://b.example/2.png']);
