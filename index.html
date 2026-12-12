@@ -1684,7 +1684,11 @@ function gjScore(x,P){
   else if(m&&+m[1]<=my){s+=2;why.push([c+" · 충족","g"])}
   else if(m)why.push([c+" · 내 경력보다 높음","w"]);
   const e=inf["고용형태"]||"";if(e&&!/^정규직/.test(e))why.push([e.split(" (")[0],"w"]);
-  return {s,why,tier:s>=6?"잘 맞음":s>=3?"보통":"낮음"};
+  // 게임 우선: 게임잡은 다 게임 공고다. 사람인·잡코리아는 제목·회사 이름에 게임이 있거나 잡코리아 업종이 게임일 때만 게임으로 본다
+  // (직무 꼬리표의 「게임개발」은 게임이 아닌 회사도 붙여서 보지 않는다). 게임이 아니면 엔진·지역이 맞아도 게임 공고 아래로 가게 크게 깎고 「낮음」으로 둔다
+  const game=x.site==="gamejob"||/게임|game/i.test(x.role+" "+x.n)||(x.site==="jobkorea"&&/^게임/.test(x.duty||""));
+  if(!game){s-=10;why.unshift(["게임 외","b"])}
+  return {s,why,tier:!game?"낮음":s>=6?"잘 맞음":s>=3?"보통":"낮음"};
 }
 async function gjRead(x){
   const G=S.gj;if(G.body[x.no])return G.body[x.no];if(G.busyNo)return null;
@@ -1733,7 +1737,7 @@ function gjCard(){
           bd?h("div",null,h("div",{class:"faint",style:"font-size:12px;margin-bottom:4px"},bd.read.images?"그림 "+bd.read.images+"장에서 읽은 글입니다. 꾸밈 글자가 섞일 수 있습니다.":bd.read.text?"공고에 적힌 글입니다.":"공고 내용을 읽지 못했습니다."+(bd.read.error?" ("+bd.read.error+")":"")),
             h("p",{style:"white-space:pre-wrap;font-size:13px;line-height:1.7;margin:0;overflow-wrap:anywhere"},bd.fields.post)):null):null)})),
     rows.length>G.n?h("button",{class:"btn",onclick:()=>{G.n+=15;render()}},"더 보기 ("+(rows.length-G.n)+"건 남음)"):null,
-    h("div",{class:"faint",style:"font-size:12px"},"순서는 고른 엔진, 지역, 내 경력으로 매깁니다. 요구 경력이 내 경력보다 높아도 빼지 않습니다. 목록은 저장하지 않고, 「지원 현황에 담기」를 누른 공고만 저장합니다."));
+    h("div",{class:"faint",style:"font-size:12px"},"순서는 게임 공고를 먼저, 그다음 고른 엔진, 지역, 내 경력으로 매깁니다. 요구 경력이 내 경력보다 높아도 빼지 않습니다. 목록은 저장하지 않고, 「지원 현황에 담기」를 누른 공고만 저장합니다."));
 }
 
 function jobsCard(){
