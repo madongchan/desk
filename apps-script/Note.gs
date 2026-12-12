@@ -440,6 +440,17 @@ function parseOgJob(html, bodyHtml) {
   };
 }
 
+/**
+ * 공고 본문 글에 나온 엔진·언어 이름. 화면이 고른 엔진과 다른 공고를 내릴 때 쓴다(목록의 직무 꼬리표는 회사가 아무렇게나 붙여서 믿지 않는다).
+ * 그림으로 올린 공고처럼 글이 거의 없으면 모른다는 뜻으로 null을 준다.
+ */
+function jobEngines(html) {
+  const t = htmlText_(html).toLowerCase();
+  if (t.length < 200) return null;
+  return [['Unity', /unity|유니티/], ['Unreal', /unreal|언리얼|\bue[45]\b/], ['C#', /c#/], ['C++', /c\+\+/], ['Cocos', /cocos/]]
+    .filter(function (e) { return e[1].test(t); }).map(function (e) { return e[0]; }).join(', ');
+}
+
 /** 본문 틀에 넣은 그림의 주소. 공고를 그림으로 올린 회사가 많다. https만, 겹친 것은 한 번만, 네 장까지. */
 function jobImages(bodyHtml) {
   const out = [], re = /<img[^>]+src=["']([^"']+)["']/gi;
@@ -454,6 +465,6 @@ function jobImages(bodyHtml) {
 if (typeof module !== 'undefined') {
   module.exports = {
     KINDS: KINDS, listRecords: listRecords, ensureIds: ensureIds, addRecord: addRecord,
-    updateRecord: updateRecord, takeRecord: takeRecord, cleanTitle: cleanTitle, parseLog: parseLog, parseCommits: parseCommits, parseJobPage: parseJobPage, jobImages: jobImages, parseJobList: parseJobList, parseSaraminList: parseSaraminList, parseJobkoreaList: parseJobkoreaList, parseOgJob: parseOgJob,
+    updateRecord: updateRecord, takeRecord: takeRecord, cleanTitle: cleanTitle, parseLog: parseLog, parseCommits: parseCommits, parseJobPage: parseJobPage, jobImages: jobImages, parseJobList: parseJobList, parseSaraminList: parseSaraminList, parseJobkoreaList: parseJobkoreaList, parseOgJob: parseOgJob, jobEngines: jobEngines,
   };
 }

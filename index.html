@@ -1650,6 +1650,10 @@ const SCOL={"관심":"var(--gray)","서류 준비":"var(--yellow)","지원 완�
 S.gj={d:null,busy:false,err:null,open:{},body:{},busyNo:null,n:15,fresh:{}};
 // 내 조건. 화면의 목록에서 고르면 이 브라우저에 기억한다. 고르지 않은 칸은 순서에 쓰지 않는다
 const GJ_ENGINE={"Unity 우선":["unity","유니티","c#"],"언리얼 우선":["unreal","언리얼","c++"],"Unity·언리얼 둘 다":["unity","유니티","c#","unreal","언리얼","c++"]};
+// 엔진이 다른 공고를 가린다. 공고 제목·꼬리표·본문(서버가 뽑은 「엔진」)에 피할 엔진만 있고 원하는 엔진이 없으면 엔진 다름이다.
+// C#은 서버에도 쓰여 Unity 공고의 증거로 보지 않는다
+const GJ_ENG_RE=[["Unity",/unity|유니티/],["Unreal",/unreal|언리얼|\bue[45]\b/],["C++",/c\+\+/],["Cocos",/cocos/]];
+const GJ_ENG_FIT={"Unity 우선":[["Unity"],["Unreal","C++","Cocos"]],"언리얼 우선":[["Unreal"],["Unity","Cocos"]],"Unity·언리얼 둘 다":[["Unity","Unreal"],["Cocos"]]};
 const GJ_AREA={"서울·경기":["서울","경기"],"서울":["서울"],"경기":["경기"],"판교(성남)":["성남"]};
 // 게임잡의 직무 분류 번호. 서버도 같은 번호만 받는다
 const GJ_DUTY={"게임개발(클라이언트)":1,"게임개발(모바일)":2,"엔진":18,"게임AI 개발":3,"서버":16,"플랫폼 개발":12};
@@ -1673,7 +1677,7 @@ function gjLoad(force){
 }
 // 공고 하나를 내 조건과 대조한다. 점수와 함께 그 이유를 돌려준다. 요구 경력이 내 경력보다 높아도 빼지 않는다
 function gjScore(x,P){
-  const inf=x.info||{},txt=(x.role+" "+x.duty+" "+(inf["키워드"]||"")).toLowerCase(),why=[];let s=0;
+  const inf=x.info||{},txt=(x.role+" "+x.duty+" "+(inf["키워드"]||"")+" "+(inf["엔진"]||"")).toLowerCase(),why=[];let s=0;
   const hit=(GJ_ENGINE[P.engine]||[]).filter(k=>txt.includes(k));
   if(hit.length){s+=Math.min(6,hit.length*3);why.push([hit.map(k=>({unity:"Unity",unreal:"Unreal","c#":"C#","c++":"C++"})[k]||k).join("·"),"g"])}
   const ar=x.area||inf["근무지역"]||"";
@@ -1688,7 +1692,10 @@ function gjScore(x,P){
   // (직무 꼬리표의 「게임개발」은 게임이 아닌 회사도 붙여서 보지 않는다). 게임이 아니면 엔진·지역이 맞아도 게임 공고 아래로 가게 크게 깎고 「낮음」으로 둔다
   const game=x.site==="gamejob"||/게임|game/i.test(x.role+" "+x.n)||(x.site==="jobkorea"&&/^게임/.test(x.duty||""));
   if(!game){s-=10;why.unshift(["게임 외","b"])}
-  return {s,why,tier:!game?"낮음":s>=6?"잘 맞음":s>=3?"보통":"낮음"};
+  const found=GJ_ENG_RE.filter(([,re])=>re.test(txt)).map(([n])=>n),[want,avoid]=GJ_ENG_FIT[P.engine]||[[],[]];
+  const off=!want.some(n=>found.includes(n))&&found.some(n=>avoid.includes(n));
+  if(off){s-=10;why.unshift(["엔진 다름 · "+found.filter(n=>avoid.includes(n)).join("·"),"b"])}
+  return {s,why,tier:!game||off?"낮음":s>=6?"잘 맞음":s>=3?"보통":"낮음"};
 }
 async function gjRead(x){
   const G=S.gj;if(G.body[x.no])return G.body[x.no];if(G.busyNo)return null;
@@ -1717,7 +1724,7 @@ function gjCard(){
   if(!G.d)return card("채용 공고",{icon:"news",count:"불러오는 중…"},h("div",{class:"empty"},GJ_SITE[GJP.site].map(s=>SITE_NAME[s]).join("·")+"에서 「"+GJP.duty+"」 공고를 읽는 중입니다. 처음에는 20초쯤 걸립니다."),pref);
   const rows=G.d.rows.map((x,i)=>Object.assign({i,sc:gjScore(x,GJP),saved:(S.data.jobs||[]).some(j=>j.link===x.link)},x)).sort((a,b)=>b.sc.s-a.sc.s||a.i-b.i);
   const fresh=rows.filter(x=>G.fresh[x.no]).length,good=rows.filter(x=>x.sc.tier==="잘 맞음").length;
-  const INFO=["경력","학력","고용형태","급여","직급/직책","모집인원","모집분야","키워드","게임분야","대표게임","근무지역","마감일"];
+  const INFO=["엔진","경력","학력","고용형태","급여","직급/직책","모집인원","모집분야","키워드","게임분야","대표게임","근무지역","마감일"];
   return card("채용 공고",{icon:"news",count:GJP.site+" · "+GJP.duty+" "+rows.length+"건 · 잘 맞음 "+good+"건"+(fresh?" · 새 공고 "+fresh+"건":""),
       right:h("button",{class:"btn ghost sm","aria-label":"다시 읽기",title:"목록 "+agoTxt(G.d.at)+" 기준",onclick:()=>gjLoad(true)},ic("refresh"))},pref,
     G.d.bad&&G.d.bad.length?h("div",{class:"banner"},"읽지 못한 사이트가 있습니다: "+G.d.bad.join(" · ")):null,
@@ -1737,7 +1744,7 @@ function gjCard(){
           bd?h("div",null,h("div",{class:"faint",style:"font-size:12px;margin-bottom:4px"},bd.read.images?"그림 "+bd.read.images+"장에서 읽은 글입니다. 꾸밈 글자가 섞일 수 있습니다.":bd.read.text?"공고에 적힌 글입니다.":"공고 내용을 읽지 못했습니다."+(bd.read.error?" ("+bd.read.error+")":"")),
             h("p",{style:"white-space:pre-wrap;font-size:13px;line-height:1.7;margin:0;overflow-wrap:anywhere"},bd.fields.post)):null):null)})),
     rows.length>G.n?h("button",{class:"btn",onclick:()=>{G.n+=15;render()}},"더 보기 ("+(rows.length-G.n)+"건 남음)"):null,
-    h("div",{class:"faint",style:"font-size:12px"},"순서는 게임 공고를 먼저, 그다음 고른 엔진, 지역, 내 경력으로 매깁니다. 요구 경력이 내 경력보다 높아도 빼지 않습니다. 목록은 저장하지 않고, 「지원 현황에 담기」를 누른 공고만 저장합니다."));
+    h("div",{class:"faint",style:"font-size:12px"},"순서는 게임 공고를 먼저, 그다음 고른 엔진, 지역, 내 경력으로 매깁니다. 공고 본문에 다른 엔진만 적힌 공고는 「엔진 다름」으로 내립니다. 요구 경력이 내 경력보다 높아도 빼지 않습니다. 목록은 저장하지 않고, 「지원 현황에 담기」를 누른 공고만 저장합니다."));
 }
 
 function jobsCard(){

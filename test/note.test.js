@@ -204,6 +204,12 @@ assert.deepStrictEqual(N.parseJobList(LIST), [
   { no: '12', n: '다른스튜디오', role: '언리얼 엔진 프로그래머', duty: '게임개발(클라이언트)', plat: '', area: '경기 > 성남시 분당구', end: 'D-3' },
   { no: '13', n: '셋째회사', role: '마감 표시 없는 공고', duty: '', plat: '', area: '', end: '' }]);
 assert.deepStrictEqual(N.parseJobList('<html>공고 없음</html>'), []);
+// 공고 본문의 엔진 이름: 글이 짧으면(그림 공고) 모른다(null), 엔진 이름이 없으면 빈 글자
+const pad = '<p>' + '근무 조건 안내 '.repeat(30) + '</p>';
+assert.strictEqual(N.jobEngines('<p>유니티와 C#으로 모바일 게임 개발</p>' + pad), 'Unity, C#');
+assert.strictEqual(N.jobEngines('<p>UE5, c++ 클라이언트</p>' + pad), 'Unreal, C++');
+assert.strictEqual(N.jobEngines(pad), '');
+assert.strictEqual(N.jobEngines('<img src="a.png">'), null);
 // 본문에 넣은 그림의 주소를 뽑는다. https만, 겹친 것은 한 번만, 네 장까지
 assert.deepStrictEqual(N.jobImages('<img src="https://a.example/1.jpg" alt="x"><IMG class="k" src=\'//b.example/2.png\'><img src="http://c.example/3.jpg"><img src="https://a.example/1.jpg"><img src="/rel.png">'),
   ['https://a.example/1.jpg', 'https://b.example/2.png']);

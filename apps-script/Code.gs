@@ -622,29 +622,31 @@ const ACTIONS = {
    */
   jobList: function (a) {
     const duty = JOB_DUTIES.indexOf(Number(a.duty)) >= 0 ? Number(a.duty) : 1;
-    // 사람인·잡코리아는 검색 결과 한 장에 경력·근무지가 다 있어 공고를 하나씩 열지 않는다
-    if (a.site === 'saramin' || a.site === 'jobkorea') {
-      const sr = a.site === 'saramin', word = encodeURIComponent(JOB_WORDS[duty]);
-      const list = sr ? parseSaraminList(webText_(SR_LIST_URL + word)) : parseJobkoreaList(webText_(JK_LIST_URL + word));
-      if (!list.length) throw new Error((sr ? '사람인' : '잡코리아') + ' 목록을 읽지 못했습니다');
-      list.forEach(function (r) { r.link = (sr ? SR_VIEW_URL : JK_VIEW_URL) + r.no.slice(3); });
-      return { at: new Date().toISOString(), rows: list };
-    }
-    const rows = parseJobList(webText_(JOB_LIST_URL + duty));
-    if (!rows.length) throw new Error('게임잡 목록을 읽지 못했습니다');
-    const cache = CacheService.getScriptCache(), need = [];
+    // 사람인·잡코리아는 검색 결과 한 장에 경력·근무지가 다 있다. 공고마다 본문만 읽어 엔진 이름을 뽑는다
+    const sr = a.site === 'saramin', gj = !sr && a.site !== 'jobkorea', word = encodeURIComponent(JOB_WORDS[duty]);
+    const rows = gj ? parseJobList(webText_(JOB_LIST_URL + duty)) : sr ? parseSaraminList(webText_(SR_LIST_URL + word)) : parseJobkoreaList(webText_(JK_LIST_URL + word));
+    if (!rows.length) throw new Error((gj ? '게임잡' : sr ? '사람인' : '잡코리아') + ' 목록을 읽지 못했습니다');
+    const id = function (r) { return gj ? r.no : r.no.slice(3); };
+    const body = function (r) { return gj ? 'https://www.gamejob.co.kr/Recruit/GI_Read_Comt_Ifrm?gno=' + r.no
+      : sr ? 'https://www.saramin.co.kr/zf_user/jobs/relay/view-detail?rec_idx=' + id(r) : 'https://www.jobkorea.co.kr/Recruit/GI_Read_Comt_Ifrm?Gno=' + id(r); };
+    const cache = CacheService.getScriptCache(), key = function (r) { return (gj ? 'gj2:' : '') + r.no; }, need = [];
     rows.forEach(function (r) {
-      const c = cache.get('gj:' + r.no);
-      if (c) r.info = JSON.parse(c); else need.push(r);
-      r.link = JOB_VIEW_URL + r.no;
+      r.link = (gj ? JOB_VIEW_URL : sr ? SR_VIEW_URL : JK_VIEW_URL) + id(r);
+      const c = cache.get(key(r));
+      if (c) r.info = Object.assign(r.info || {}, JSON.parse(c)); else need.push(r);
     });
+    // 다섯 공고씩 끊어 읽는다. 게임잡은 조건 요약(공고 페이지)도 함께 읽는다. 읽은 것은 6시간 기억해 둔다
     for (let i = 0; i < need.length; i += 5) {
-      const part = need.slice(i, i + 5);
+      const part = need.slice(i, i + 5), reqs = [];
       if (i) Utilities.sleep(300);
-      UrlFetchApp.fetchAll(part.map(function (r) { return { url: r.link, muteHttpExceptions: true }; })).forEach(function (resp, k) {
-        const info = resp.getResponseCode() === 200 ? parseJobPage(resp.getContentText('UTF-8'), '').info : {};
-        part[k].info = info;
-        if (Object.keys(info).length) cache.put('gj:' + part[k].no, JSON.stringify(info), 21600);
+      part.forEach(function (r) { if (gj) reqs.push({ url: r.link, muteHttpExceptions: true }); reqs.push({ url: body(r), muteHttpExceptions: true }); });
+      const resps = UrlFetchApp.fetchAll(reqs).map(function (p) { return p.getResponseCode() === 200 ? p.getContentText('UTF-8') : ''; });
+      part.forEach(function (r, k) {
+        const page = gj ? resps[2 * k] : '', text = resps[gj ? 2 * k + 1 : k], add = gj && page ? parseJobPage(page, '').info : {};
+        const eng = text ? jobEngines(text) : null;
+        if (eng !== null) add['엔진'] = eng;
+        r.info = Object.assign(r.info || {}, add);
+        if (Object.keys(add).length) cache.put(key(r), JSON.stringify(add), 21600);
       });
     }
     return { at: new Date().toISOString(), rows: rows };

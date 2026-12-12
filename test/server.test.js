@@ -489,10 +489,10 @@ r = post('jobList', {});
 assert.strictEqual(r.ok, true, r.error);
 assert.deepStrictEqual(r.data.rows.map(x => [x.no, x.n, x.area, x.end, x.info['경력'] || null]).slice(0, 2), [['101', '회사 101', '서울 > 강남구', '~12/20', '경력 1년 이상'], ['102', '회사 102', '서울 > 강남구', '~12/20', '경력 2년 이상']]);
 assert.deepStrictEqual([r.data.rows.length, r.data.rows[6].info, r.data.rows[0].link], [7, {}, GJ + '/Recruit/GI_Read/View?GI_No=101']);   // 못 읽은 공고도 목록에는 남긴다
-assert.deepStrictEqual(g.ocr.batches, [5, 2]);                                                 // 다섯 장씩 끊어 받는다
+assert.deepStrictEqual(g.ocr.batches, [10, 4]);                                                // 다섯 공고씩 끊어 받는다(공고 페이지와 본문 틀 두 장씩)
 g.ocr.batches.length = 0;
 post('jobList', {});
-assert.deepStrictEqual(g.ocr.batches, [1]);                                                    // 읽은 것은 기억해 두고, 못 읽은 한 장만 다시 청한다
+assert.deepStrictEqual(g.ocr.batches, [2]);                                                    // 읽은 것은 기억해 두고, 못 읽은 공고 하나만 다시 청한다
 // 직무를 골라 읽는다. 정해 둔 직무 번호만 받고, 그 밖의 값은 클라이언트(1)로 본다(주소에 아무 글자나 끼워 넣지 못하게)
 g.web[GJ + '/Recruit/joblist?menucode=duty&duty=16'] = { text: row(201) };
 assert.deepStrictEqual(post('jobList', { duty: 16 }).data.rows.map(x => x.no), ['201']);
@@ -507,6 +507,9 @@ r = post('jobList', { site: 'saramin' });
 assert.strictEqual(r.ok, true, r.error);
 assert.deepStrictEqual(r.data.rows, [{ no: 'sr-555', n: '어느게임즈', role: 'Unity 클라이언트 개발자', duty: 'Unity, 게임개발', plat: '', area: '서울 강남구', end: '~ 12/31(목)',
   info: { '경력': '경력 1~3년', '고용형태': '정규직', '키워드': 'Unity, 게임개발', '근무지역': '서울 강남구' }, link: SR + '/zf_user/jobs/relay/view?rec_idx=555' }]);
+// 공고 본문에 적힌 엔진을 뽑아 둔다. 글이 거의 없는 본문(그림 공고)은 모른다고 보고 넣지 않는다
+g.web[SR + '/zf_user/jobs/relay/view-detail?rec_idx=555'] = { text: '<div><p>담당 업무: 클라이언트 유지 보수</p><p>자격 요건: C++와 Unreal Engine 5로 출시 경험</p>' + '<p>근무 안내</p>'.repeat(40) + '</div>' };
+assert.strictEqual(post('jobList', { site: 'saramin' }).data.rows[0].info['엔진'], 'Unreal, C++');
 assert.match(post('jobList', { site: 'jobkorea', duty: 16 }).error, /잡코리아 목록을 읽지 못했습니다/);
 g.web[JK + '/Search/?tabType=recruit&stext=' + encodeURIComponent('게임 서버')] = { text: '<div data-sentry-component="CardJob"><a href="https://www.jobkorea.co.kr/Recruit/GI_Read/321?x=1">' +
   '<span>탄탄한 중견기업</span><span>스크랩</span><span>서버 프로그래머</span></a><span>다른게임즈</span><span>경기 성남시</span><span>게임개발자</span><span>즉시 지원</span><span>경력2년↑</span></div>' };
