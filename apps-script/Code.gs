@@ -210,6 +210,15 @@ const JOB_VIEW_URL = 'https://www.gamejob.co.kr/Recruit/GI_Read/View?GI_No=';
 const JOB_LIST_URL = 'https://www.gamejob.co.kr/Recruit/joblist?menucode=duty&duty=';
 // 화면에서 고를 수 있는 직무 번호(게임잡의 분류): 1 클라이언트, 2 모바일, 3 게임AI, 12 플랫폼 개발, 16 서버, 18 엔진
 const JOB_DUTIES = [1, 2, 3, 12, 16, 18];
+// 사람인·잡코리아는 직무 분류 대신 검색어로 찾는다. 직무 번호마다 서버가 정한 검색어만 쓴다(화면이 아무 글자나 보내지 못하게)
+const JOB_WORDS = { 1: '게임 클라이언트', 2: '모바일 게임 개발', 3: '게임 AI', 12: '게임 플랫폼', 16: '게임 서버', 18: '게임 엔진' };
+const SR_LIST_URL = 'https://www.saramin.co.kr/zf_user/search/recruit?recruitPageCount=40&searchword=';
+const SR_VIEW_URL = 'https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=';
+const JK_LIST_URL = 'https://www.jobkorea.co.kr/Search/?tabType=recruit&stext=';
+const JK_VIEW_URL = 'https://www.jobkorea.co.kr/Recruit/GI_Read/';
+// 사람인·잡코리아 공고 한 장의 주소. 게임잡과 같이 번호만 뽑아 서버가 주소를 다시 만든다
+const SR_URL_RE = /^https?:\/\/(?:www\.)?saramin\.co\.kr\/zf_user\/jobs\/(?:relay\/)?view\?(?:[^#\s]*&)?rec_idx=(\d{1,12})(?:[&#][^\s]*)?$/i;
+const JK_URL_RE = /^https?:\/\/(?:www\.)?jobkorea\.co\.kr\/Recruit\/GI_Read\/(\d{1,12})(?:[?#][^\s]*)?$/i;
 
 /** 바깥 웹 페이지 한 장을 글로 받는다. */
 function webText_(url) {
@@ -613,6 +622,14 @@ const ACTIONS = {
    */
   jobList: function (a) {
     const duty = JOB_DUTIES.indexOf(Number(a.duty)) >= 0 ? Number(a.duty) : 1;
+    // 사람인·잡코리아는 검색 결과 한 장에 경력·근무지가 다 있어 공고를 하나씩 열지 않는다
+    if (a.site === 'saramin' || a.site === 'jobkorea') {
+      const sr = a.site === 'saramin', word = encodeURIComponent(JOB_WORDS[duty]);
+      const list = sr ? parseSaraminList(webText_(SR_LIST_URL + word)) : parseJobkoreaList(webText_(JK_LIST_URL + word));
+      if (!list.length) throw new Error((sr ? '사람인' : '잡코리아') + ' 목록을 읽지 못했습니다');
+      list.forEach(function (r) { r.link = (sr ? SR_VIEW_URL : JK_VIEW_URL) + r.no.slice(3); });
+      return { at: new Date().toISOString(), rows: list };
+    }
     const rows = parseJobList(webText_(JOB_LIST_URL + duty));
     if (!rows.length) throw new Error('게임잡 목록을 읽지 못했습니다');
     const cache = CacheService.getScriptCache(), need = [];
@@ -639,11 +656,13 @@ const ACTIONS = {
    * 사이트를 훑지 않는다. 누를 때 그 한 장(공고 페이지, 본문 틀, 본문에 넣은 그림)만 읽는다.
    */
   jobFetch: function (a) {
-    const m = JOB_URL_RE.exec(String(a.url || '').trim());
-    if (!m) throw new Error('게임잡 공고 주소만 가져올 수 있습니다(…gamejob.co.kr/Recruit/GI_Read/View?GI_No=번호)');
-    const link = JOB_VIEW_URL + m[1];
-    const body = webText_('https://www.gamejob.co.kr/Recruit/GI_Read_Comt_Ifrm?gno=' + m[1]);
-    const job = parseJobPage(webText_(link), body);
+    const url = String(a.url || '').trim(), gj = JOB_URL_RE.exec(url), sr = SR_URL_RE.exec(url), jk = JK_URL_RE.exec(url);
+    if (!gj && !sr && !jk) throw new Error('게임잡·사람인·잡코리아 공고 주소만 가져올 수 있습니다');
+    // 본문은 세 곳 다 따로 된 틀에 있다. 잡코리아는 게임잡과 같은 회사라 틀 주소 모양이 같다
+    const link = gj ? JOB_VIEW_URL + gj[1] : sr ? SR_VIEW_URL + sr[1] : JK_VIEW_URL + jk[1];
+    const body = webText_(gj ? 'https://www.gamejob.co.kr/Recruit/GI_Read_Comt_Ifrm?gno=' + gj[1]
+      : sr ? 'https://www.saramin.co.kr/zf_user/jobs/relay/view-detail?rec_idx=' + sr[1] : 'https://www.jobkorea.co.kr/Recruit/GI_Read_Comt_Ifrm?Gno=' + jk[1]);
+    const job = gj ? parseJobPage(webText_(link), body) : parseOgJob(webText_(link), body);
     if (!job.n && !job.role) throw new Error('공고를 읽지 못했습니다. 마감됐거나 주소가 바뀌었을 수 있습니다');
     // 공고를 그림으로 올린 회사가 많고 그쪽이 더 정확하다. 그림에서 읽은 글을 앞에 둔다
     const read = [], errors = [];

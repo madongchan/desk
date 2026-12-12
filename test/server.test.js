@@ -445,7 +445,7 @@ root._files.splice(root._files.indexOf(pfFile), 1);
 // 공고 주소 하나 가져오기: 게임잡 공고 주소만 받고, 번호만 뽑아 서버가 주소를 다시 만든다(아무 주소나 읽어 주는 길이 되지 않게)
 ['https://evil.example/Recruit/GI_Read/View?GI_No=1', 'https://www.gamejob.co.kr.evil.example/Recruit/GI_Read/View?GI_No=1',
   'https://www.gamejob.co.kr/Login/x?GI_No=1', 'file:///etc/passwd', '', 'https://www.gamejob.co.kr/Recruit/GI_Read/View?GI_No=abc'].forEach(u =>
-  assert.match(post('jobFetch', { url: u }).error, /게임잡 공고 주소만/, u));
+  assert.match(post('jobFetch', { url: u }).error, /잡코리아 공고 주소만/, u));
 const GJ = 'https://www.gamejob.co.kr';
 g.web[GJ + '/Recruit/GI_Read/View?GI_No=77'] = { text: '<meta property="og:title" content="[어느게임즈] 클라이언트 프로그래머"><dl><dt class="recruit-data-title">마감일</dt><dd class="recruit-data-text">2026.12.05</dd></dl>' };
 g.web[GJ + '/Recruit/GI_Read_Comt_Ifrm?gno=77'] = { text: '<body><p>글로 적은 본문</p></body>' };
@@ -497,6 +497,31 @@ assert.deepStrictEqual(g.ocr.batches, [1]);                                     
 g.web[GJ + '/Recruit/joblist?menucode=duty&duty=16'] = { text: row(201) };
 assert.deepStrictEqual(post('jobList', { duty: 16 }).data.rows.map(x => x.no), ['201']);
 ['999', '1&x=1', null, 'duty'].forEach(d => assert.strictEqual(post('jobList', { duty: d }).data.rows.length, 7, String(d)));
+// 사람인·잡코리아: 직무 번호마다 서버가 정한 검색어로 검색 결과 한 장만 읽는다. 번호에 sr-, jk-를 붙이고 공고 주소는 서버가 만든다
+const SR = 'https://www.saramin.co.kr', JK = 'https://www.jobkorea.co.kr';
+g.web[SR + '/zf_user/search/recruit?recruitPageCount=40&searchword=' + encodeURIComponent('게임 클라이언트')] = { text:
+  '<div class="item_recruit" value="555"><h2 class="job_tit"><a title="Unity 클라이언트 개발자" href="/x">x</a></h2><div class="job_date"><span class="date">~ 12/31(목)</span></div>' +
+  '<div class="job_condition"><span><a>서울</a> <a>강남구</a></span><span>경력 1~3년</span><span>대졸↑</span><span>정규직</span></div>' +
+  '<div class="job_sector"><b><a>Unity</a></b>, <a>게임개발</a> 외 <span class="job_day">등록일 26/12/01</span></div><strong class="corp_name"><a href="/c">어느게임즈</a></strong></div>' };
+r = post('jobList', { site: 'saramin' });
+assert.strictEqual(r.ok, true, r.error);
+assert.deepStrictEqual(r.data.rows, [{ no: 'sr-555', n: '어느게임즈', role: 'Unity 클라이언트 개발자', duty: 'Unity, 게임개발', plat: '', area: '서울 강남구', end: '~ 12/31(목)',
+  info: { '경력': '경력 1~3년', '고용형태': '정규직', '키워드': 'Unity, 게임개발', '근무지역': '서울 강남구' }, link: SR + '/zf_user/jobs/relay/view?rec_idx=555' }]);
+assert.match(post('jobList', { site: 'jobkorea', duty: 16 }).error, /잡코리아 목록을 읽지 못했습니다/);
+g.web[JK + '/Search/?tabType=recruit&stext=' + encodeURIComponent('게임 서버')] = { text: '<div data-sentry-component="CardJob"><a href="https://www.jobkorea.co.kr/Recruit/GI_Read/321?x=1">' +
+  '<span>탄탄한 중견기업</span><span>스크랩</span><span>서버 프로그래머</span></a><span>다른게임즈</span><span>경기 성남시</span><span>게임개발자</span><span>즉시 지원</span><span>경력2년↑</span></div>' };
+assert.deepStrictEqual(post('jobList', { site: 'jobkorea', duty: 16 }).data.rows.map(x => [x.no, x.n, x.role, x.area, x.info['경력'], x.link]),
+  [['jk-321', '다른게임즈', '서버 프로그래머', '경기 성남시', '경력2년↑', JK + '/Recruit/GI_Read/321']]);
+// 사람인 공고 한 장: 공유용 요약에서 회사·제목·조건을, 본문 틀에서 글을 읽는다
+g.web[SR + '/zf_user/jobs/relay/view?rec_idx=555'] = { text: '<meta property="og:title" content="[어느게임즈] Unity 클라이언트 개발자(D-3) - 사람인">' +
+  '<meta property="og:description" content="어느게임즈, Unity 클라이언트 개발자, 경력:경력 1~3년, 학력:대학교졸업, 마감일:2026-12-31, 홈페이지:">' };
+g.web[SR + '/zf_user/jobs/relay/view-detail?rec_idx=555'] = { text: '<div><p>주요 업무</p><p>Unity 클라이언트</p></div>' };
+r = post('jobFetch', { url: 'https://www.saramin.co.kr/zf_user/jobs/relay/view?view_type=search&rec_idx=555&searchword=x' });
+assert.strictEqual(r.ok, true, r.error);
+assert.deepStrictEqual(r.data.fields, { n: '어느게임즈', role: 'Unity 클라이언트 개발자', d: '2026-12-31', link: SR + '/zf_user/jobs/relay/view?rec_idx=555',
+  memo: '경력: 경력 1~3년 · 학력: 대학교졸업 · 마감일: 2026-12-31', post: '주요 업무\nUnity 클라이언트', st: '관심' });
+['https://www.saramin.co.kr.evil.example/zf_user/jobs/relay/view?rec_idx=1', 'https://www.jobkorea.co.kr/Recruit/GI_Read/abc'].forEach(u =>
+  assert.match(post('jobFetch', { url: u }).error, /잡코리아 공고 주소만/, u));
 
 // 일정 추가: 입력을 검사한 뒤 캘린더에 쓴다
 assert.strictEqual(post('eventAdd', { title: '회의', date: '11/25' }).ok, false);

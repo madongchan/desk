@@ -365,6 +365,81 @@ function parseJobList(html) {
   return out;
 }
 
+/**
+ * 사람인 검색 결과 한 장에서 공고마다 번호, 회사, 제목, 근무지, 경력, 고용형태, 직무 키워드, 마감 표시를 뽑는다.
+ * 목록 칸에 조건이 다 있어 공고를 하나씩 열지 않는다. 번호는 게임잡 번호와 겹치지 않게 sr-를 붙인다.
+ */
+function parseSaraminList(html) {
+  const out = [], seen = {}, parts = String(html || '').split(/<div class="item_recruit" value="/).slice(1);
+  const txt = function (s) { return htmlText_(s).replace(/\n/g, ' ').trim(); };
+  parts.forEach(function (p) {
+    const id = /^(\d+)"/.exec(p);
+    if (!id || seen[id[1]]) return;
+    seen[id[1]] = true;
+    const title = /<h2 class="job_tit">\s*<a[^>]*title="([^"]*)"/.exec(p);
+    const corp = /<strong class="corp_name">\s*<a[^>]*>([\s\S]*?)<\/a>/.exec(p);
+    const cond = /<div class="job_condition">([\s\S]*?)<\/div>/.exec(p);
+    const spans = cond ? (cond[1].match(/<span>[\s\S]*?<\/span>/g) || []).map(txt) : [];
+    const sector = /<div class="job_sector">([\s\S]*?)<span class="job_day">/.exec(p);
+    const end = /<span class="date">([^<]*)<\/span>/.exec(p);
+    const info = {};
+    if (spans[1]) info['경력'] = spans[1];
+    if (spans[3]) info['고용형태'] = spans[3];
+    if (sector) info['키워드'] = txt(sector[1]).replace(/\s*외$/, '');
+    if (spans[0]) info['근무지역'] = spans[0];
+    out.push({ no: 'sr-' + id[1], n: corp ? txt(corp[1]) : '', role: title ? txt(title[1]) : '', duty: info['키워드'] || '', plat: '', area: spans[0] || '',
+      end: end ? txt(end[1]) : '', info: info });
+  });
+  return out;
+}
+
+/**
+ * 잡코리아 검색 결과 한 장에서 공고마다 번호, 제목, 회사, 근무지, 업종, 경력을 뽑는다. 카드 안 글자가
+ * 「(꾸밈 글) · 스크랩 · 제목 · 회사 · 근무지 · 업종 · 지원 방식 · 경력 …」 순서라 스크랩 다음부터 읽는다. 번호에는 jk-를 붙인다.
+ */
+function parseJobkoreaList(html) {
+  const out = [], seen = {};
+  String(html || '').split('data-sentry-component="CardJob"').slice(1).forEach(function (p) {
+    const id = /jobkorea\.co\.kr\/Recruit\/GI_Read\/(\d+)/.exec(p);
+    if (!id || seen[id[1]]) return;
+    seen[id[1]] = true;
+    const t = p.replace(/<[^>]+>/g, '\n').split('\n').map(function (s) { return htmlText_(s).trim(); }).filter(function (s) { return s && s !== ',' && s !== '•'; });
+    const i = t.indexOf('스크랩');
+    if (i < 0) return;
+    const career = t.slice(i + 5).filter(function (s) { return /^(경력|신입)/.test(s); })[0] || '';
+    const info = {};
+    if (career) info['경력'] = career;
+    if (t[i + 4]) info['키워드'] = t[i + 4];
+    if (t[i + 3]) info['근무지역'] = t[i + 3];
+    out.push({ no: 'jk-' + id[1], n: t[i + 2] || '', role: t[i + 1] || '', duty: t[i + 4] || '', plat: '', area: t[i + 3] || '', end: '', info: info });
+  });
+  return out;
+}
+
+/**
+ * 사람인·잡코리아 공고 페이지 한 장을 지원처 칸으로 바꾼다. 두 곳 다 공유용 요약(og:title, og:description)에
+ * 회사·제목과 「경력: …, 마감일: …」 조건이 들어 있어 그것을 읽는다. bodyHtml은 따로 받은 본문 틀이다.
+ */
+function parseOgJob(html, bodyHtml) {
+  const page = String(html || '');
+  const meta = function (k) { const m = new RegExp('<meta property="og:' + k + '" content="([^"]*)"', 'i').exec(page); return m ? htmlText_(m[1]).replace(/\n/g, ' ') : ''; };
+  const title = meta('title').replace(/\s*(\| 잡코리아|- 사람인)\s*$/, '').replace(/\s*\(D-\d+\)\s*$/, '');
+  const m = /^\[([^\]]+)\]\s*(.+)$/.exec(title) || /^(.+?) 채용 - (.+)$/.exec(title);
+  const info = {};
+  meta('description').split(/,\s*/).forEach(function (s) {
+    const kv = /^\s*([^:]{1,10}?)\s*:\s*(.+)$/.exec(s);
+    if (kv && !has_(info, kv[1])) info[kv[1]] = kv[2].trim();
+  });
+  const date = /(\d{4})[.\-\/]\s*(\d{1,2})[.\-\/]\s*(\d{1,2})/.exec(info['마감일'] || '');
+  const two = function (s) { return ('0' + s).slice(-2); };
+  return {
+    n: m ? m[1] : '', role: m ? m[2] : title,
+    d: date ? date[1] + '-' + two(date[2]) + '-' + two(date[3]) : null,
+    memo: Object.keys(info).map(function (k) { return k + ': ' + info[k]; }).join(' · ').slice(0, 1000),
+    info: info, post: htmlText_(bodyHtml).slice(0, JOB_POST_MAX),
+  };
+}
+
 /** 본문 틀에 넣은 그림의 주소. 공고를 그림으로 올린 회사가 많다. https만, 겹친 것은 한 번만, 네 장까지. */
 function jobImages(bodyHtml) {
   const out = [], re = /<img[^>]+src=["']([^"']+)["']/gi;
@@ -379,6 +454,6 @@ function jobImages(bodyHtml) {
 if (typeof module !== 'undefined') {
   module.exports = {
     KINDS: KINDS, listRecords: listRecords, ensureIds: ensureIds, addRecord: addRecord,
-    updateRecord: updateRecord, takeRecord: takeRecord, cleanTitle: cleanTitle, parseLog: parseLog, parseCommits: parseCommits, parseJobPage: parseJobPage, jobImages: jobImages, parseJobList: parseJobList,
+    updateRecord: updateRecord, takeRecord: takeRecord, cleanTitle: cleanTitle, parseLog: parseLog, parseCommits: parseCommits, parseJobPage: parseJobPage, jobImages: jobImages, parseJobList: parseJobList, parseSaraminList: parseSaraminList, parseJobkoreaList: parseJobkoreaList, parseOgJob: parseOgJob,
   };
 }

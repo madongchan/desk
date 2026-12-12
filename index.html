@@ -1645,8 +1645,8 @@ const STAGES=["관심","서류 준비","지원 완료","면접","합격","불합
 // desk: 단계를 바꿀 때 넣을 칸. 「지원 완료」로 처음 옮기면 그날을 지원일로 적는다(이미 있으면 두고, 시트에서 고칠 수 있다)
 const stageFields=(j,st)=>st==="지원 완료"&&!j.ap?{st,ap:TODAY()}:{st};
 const SCOL={"관심":"var(--gray)","서류 준비":"var(--yellow)","지원 완료":"var(--blue)","면접":"var(--purple)","합격":"var(--green)","불합격":"var(--red)","보류":"var(--brown)"};
-/* ═════════ desk: 게임잡 공고 — 게임 클라이언트 직무 공고를 내 조건 순으로 본다. 담은 공고만 저장한다 ═════════ */
-// 목록은 서버가 게임잡 목록 한 장과 공고별 조건 요약을 읽어 준 것이다. 이 화면에만 들고 저장하지 않는다
+/* ═════════ desk: 채용 공고 — 게임잡·사람인·잡코리아의 게임 직무 공고를 내 조건 순으로 본다. 담은 공고만 저장한다 ═════════ */
+// 목록은 서버가 사이트마다 목록(검색 결과) 한 장을 읽어 준 것이다. 이 화면에만 들고 저장하지 않는다
 S.gj={d:null,busy:false,err:null,open:{},body:{},busyNo:null,n:15,fresh:{}};
 // 내 조건. 화면의 목록에서 고르면 이 브라우저에 기억한다. 고르지 않은 칸은 순서에 쓰지 않는다
 const GJ_ENGINE={"Unity 우선":["unity","유니티","c#"],"언리얼 우선":["unreal","언리얼","c++"],"Unity·언리얼 둘 다":["unity","유니티","c#","unreal","언리얼","c++"]};
@@ -1654,11 +1654,20 @@ const GJ_AREA={"서울·경기":["서울","경기"],"서울":["서울"],"경기"
 // 게임잡의 직무 분류 번호. 서버도 같은 번호만 받는다
 const GJ_DUTY={"게임개발(클라이언트)":1,"게임개발(모바일)":2,"엔진":18,"게임AI 개발":3,"서버":16,"플랫폼 개발":12};
 const GJ_YEARS=["1년","2년","3년","4년","5년","7년","10년"];
-const GJP=Object.assign({duty:"게임개발(클라이언트)",engine:"Unity 우선",area:"서울·경기",years:""},ls.get("desk:jobpref2",null)||{});
+// 읽을 사이트. 전체는 세 곳을 함께 읽어 한 목록으로 합친다(같은 회사의 같은 공고는 먼저 읽은 곳 것만 남긴다)
+const GJ_SITE={"전체":["gamejob","saramin","jobkorea"],"게임잡":["gamejob"],"사람인":["saramin"],"잡코리아":["jobkorea"]};
+const SITE_NAME={gamejob:"게임잡",saramin:"사람인",jobkorea:"잡코리아"};
+const GJP=Object.assign({site:"전체",duty:"게임개발(클라이언트)",engine:"Unity 우선",area:"서울·경기",years:""},ls.get("desk:jobpref2",null)||{});
 if(!GJ_DUTY[GJP.duty])GJP.duty="게임개발(클라이언트)";
+if(!GJ_SITE[GJP.site])GJP.site="전체";
 function gjLoad(force){
   const G=S.gj;if(G.busy||((G.d||G.err)&&!force))return;G.busy=true;G.err=null;
-  api("jobList",{duty:GJ_DUTY[GJP.duty]}).then(r=>{G.d=r;const seen=ls.get("desk:gjseen",[]);G.fresh={};r.rows.forEach(x=>{if(!seen.includes(x.no))G.fresh[x.no]=true});
+  const sites=GJ_SITE[GJP.site],key=x=>(x.n+"|"+x.role).replace(/[\s()㈜]|주식회사/g,"").toLowerCase();
+  Promise.allSettled(sites.map(site=>api("jobList",{site,duty:GJ_DUTY[GJP.duty]}).then(r=>r.rows.map(x=>Object.assign(x,{site})))))
+    .then(rs=>{const ok=rs.filter(x=>x.status==="fulfilled"),bad=rs.map((x,i)=>x.status==="rejected"?SITE_NAME[sites[i]]+": "+x.reason.message:null).filter(Boolean);
+      if(!ok.length)throw new Error(bad.join(" · "));const keys=new Set(),rows=[];
+      ok.forEach(x=>x.value.forEach(y=>{const k=key(y);if(!keys.has(k)){keys.add(k);rows.push(y)}}));return {at:new Date().toISOString(),rows,bad}})
+    .then(r=>{G.d=r;const seen=ls.get("desk:gjseen",[]);G.fresh={};r.rows.forEach(x=>{if(!seen.includes(x.no))G.fresh[x.no]=true});
       ls.set("desk:gjseen",[...new Set([...r.rows.map(x=>x.no),...seen])].slice(0,600))})
     .catch(e=>{G.err=e.message}).finally(()=>{G.busy=false;if(S.view==="job")render()});
 }
@@ -1697,20 +1706,22 @@ function gjCard(){
   const pick=(id,key,label,ph,opts,after)=>h("label",{style:"display:inline-flex;align-items:center;gap:6px"},h("span",{class:"faint"},label),
     sel(id,ph,opts,GJP[key],v=>{GJP[key]=v;ls.set("desk:jobpref2",GJP);if(after)after();render()}));
   const pref=h("div",{class:"row",style:"font-size:12px;color:var(--fg2);gap:12px"},
+    pick("gj-s","site","사이트","전체",Object.keys(GJ_SITE).slice(1),()=>{if(!GJP.site)GJP.site="전체";ls.set("desk:jobpref2",GJP);Object.assign(G,{d:null,err:null,n:15,open:{}});gjLoad(true)}),
     pick("gj-d","duty","직무","게임개발(클라이언트)",Object.keys(GJ_DUTY).slice(1),()=>{if(!GJP.duty)GJP.duty="게임개발(클라이언트)";ls.set("desk:jobpref2",GJP);Object.assign(G,{d:null,err:null,n:15,open:{}});gjLoad(true)}),
     pick("gj-e","engine","엔진","가리지 않음",Object.keys(GJ_ENGINE)),pick("gj-a","area","지역","가리지 않음",Object.keys(GJ_AREA)),pick("gj-y","years","내 경력","정하지 않음",GJ_YEARS));
-  if(G.err)return card("게임잡 공고",{icon:"news"},h("div",{class:"banner"},"게임잡 공고를 읽지 못했습니다: "+G.err," ",h("button",{class:"btn sm",onclick:()=>gjLoad(true)},"다시 시도")));
-  if(!G.d)return card("게임잡 공고",{icon:"news",count:"불러오는 중…"},h("div",{class:"empty"},"게임잡에서 「"+GJP.duty+"」 공고를 읽는 중입니다. 처음에는 20초쯤 걸립니다."),pref);
+  if(G.err)return card("채용 공고",{icon:"news"},h("div",{class:"banner"},"공고를 읽지 못했습니다: "+G.err," ",h("button",{class:"btn sm",onclick:()=>gjLoad(true)},"다시 시도")));
+  if(!G.d)return card("채용 공고",{icon:"news",count:"불러오는 중…"},h("div",{class:"empty"},GJ_SITE[GJP.site].map(s=>SITE_NAME[s]).join("·")+"에서 「"+GJP.duty+"」 공고를 읽는 중입니다. 처음에는 20초쯤 걸립니다."),pref);
   const rows=G.d.rows.map((x,i)=>Object.assign({i,sc:gjScore(x,GJP),saved:(S.data.jobs||[]).some(j=>j.link===x.link)},x)).sort((a,b)=>b.sc.s-a.sc.s||a.i-b.i);
   const fresh=rows.filter(x=>G.fresh[x.no]).length,good=rows.filter(x=>x.sc.tier==="잘 맞음").length;
   const INFO=["경력","학력","고용형태","급여","직급/직책","모집인원","모집분야","키워드","게임분야","대표게임","근무지역","마감일"];
-  return card("게임잡 공고",{icon:"news",count:GJP.duty+" "+rows.length+"건 · 잘 맞음 "+good+"건"+(fresh?" · 새 공고 "+fresh+"건":""),
+  return card("채용 공고",{icon:"news",count:GJP.site+" · "+GJP.duty+" "+rows.length+"건 · 잘 맞음 "+good+"건"+(fresh?" · 새 공고 "+fresh+"건":""),
       right:h("button",{class:"btn ghost sm","aria-label":"다시 읽기",title:"목록 "+agoTxt(G.d.at)+" 기준",onclick:()=>gjLoad(true)},ic("refresh"))},pref,
+    G.d.bad&&G.d.bad.length?h("div",{class:"banner"},"읽지 못한 사이트가 있습니다: "+G.d.bad.join(" · ")):null,
     h("div",{style:"min-width:0;overflow:hidden"},rows.slice(0,G.n).map(x=>{const op=!!G.open[x.no],bd=G.body[x.no],inf=x.info||{};
       return h("div",{style:"border-top:.5px solid var(--line)"},
         h("button",{class:"lrow",style:"border-top:0","aria-expanded":String(op),onclick:()=>{G.open[x.no]=!op;render()}},
           h("b",null,G.fresh[x.no]?h("span",{class:"pill orange",style:"margin-right:6px"},"새"):null,x.n," · ",x.role),
-          h("small",null,h("span",{class:"tag",style:"margin-right:8px"},h("i",{style:"background:"+tcol[x.sc.tier]}),x.sc.tier),
+          h("small",null,h("span",{class:"tag",style:"margin-right:8px"},h("i",{style:"background:var(--gray)"}),SITE_NAME[x.site]),h("span",{class:"tag",style:"margin-right:8px"},h("i",{style:"background:"+tcol[x.sc.tier]}),x.sc.tier),
             x.sc.why.map(([t,k])=>h("span",{class:"tag",style:"margin-right:8px"},h("i",{style:"background:"+col[k]}),t)),
             [x.end?"마감 "+x.end:null,x.saved?"담음":null].filter(Boolean).join(" · "))),
         op?h("div",{style:"padding:2px 4px 12px"},
@@ -1718,7 +1729,7 @@ function gjCard(){
           h("div",{class:"row",style:"margin:8px 0"},
             bd?null:h("button",{class:"btn",disabled:G.busyNo?"disabled":null,onclick:()=>gjRead(x)},G.busyNo===x.no?"읽는 중… (그림 공고는 10초쯤)":"공고 내용 읽기"),
             x.saved?h("span",{class:"faint",style:"font-size:12px"},"지원 현황에 담았습니다"):h("button",{class:"btn pri",disabled:G.busyNo?"disabled":null,onclick:()=>gjSave(x)},"지원 현황에 담기"),
-            h("a",{class:"btn ghost",href:x.link,target:"_blank",rel:"noopener",style:"text-decoration:none"},"게임잡에서 지원")),
+            h("a",{class:"btn ghost",href:x.link,target:"_blank",rel:"noopener",style:"text-decoration:none"},SITE_NAME[x.site]+"에서 지원")),
           bd?h("div",null,h("div",{class:"faint",style:"font-size:12px;margin-bottom:4px"},bd.read.images?"그림 "+bd.read.images+"장에서 읽은 글입니다. 꾸밈 글자가 섞일 수 있습니다.":bd.read.text?"공고에 적힌 글입니다.":"공고 내용을 읽지 못했습니다."+(bd.read.error?" ("+bd.read.error+")":"")),
             h("p",{style:"white-space:pre-wrap;font-size:13px;line-height:1.7;margin:0;overflow-wrap:anywhere"},bd.fields.post)):null):null)})),
     rows.length>G.n?h("button",{class:"btn",onclick:()=>{G.n+=15;render()}},"더 보기 ("+(rows.length-G.n)+"건 남음)"):null,
@@ -1733,8 +1744,8 @@ function jobsCard(){
         el.addEventListener("dragstart",e=>e.dataTransfer.setData("text/job",j.id));return el})),
     id=>{const j=byId(S.data.jobs,id);if(j&&j.st!==st)mutate({a:"update",x:{kind:"job",id,fields:stageFields(j,st)}},`「${st}」 단계로 옮겼습니다`)},"text/job");
   return card("지원 현황",{icon:"star",count:`진행 ${js.filter(j=>!["합격","불합격","보류"].includes(j.st)).length}곳`,right:h("span",{class:"faint",style:"font-size:11.5px"},"카드를 끌어 단계 이동")},
-    // desk: 게임잡 공고 주소를 붙여 넣으면 그 한 장을 읽어 지원처로 넣는다(회사, 직무, 마감, 공고 내용. 그림 공고는 그림에서 글자를 읽는다)
-    h("div",{class:"row"},draftIn("j-u",{placeholder:"게임잡 공고 주소 붙여 넣기 (…/Recruit/GI_Read/View?GI_No=…)",class:"in grow","aria-label":"게임잡 공고 주소",onkeydown:e=>{if(e.key==="Enter")jobFromUrl()}}),
+    // desk: 게임잡·사람인·잡코리아 공고 주소를 붙여 넣으면 그 한 장을 읽어 지원처로 넣는다(회사, 직무, 마감, 공고 내용. 그림 공고는 그림에서 글자를 읽는다)
+    h("div",{class:"row"},draftIn("j-u",{placeholder:"공고 주소 붙여 넣기 (게임잡·사람인·잡코리아)",class:"in grow","aria-label":"공고 주소",onkeydown:e=>{if(e.key==="Enter")jobFromUrl()}}),
       h("button",{class:"btn pri",id:"j-ub",disabled:S.jobBusy?"disabled":null,onclick:jobFromUrl},S.jobBusy?"읽는 중…":"주소로 가져오기")),
     h("div",{class:"row"},draftIn("j-n",{placeholder:"지원처",class:"in grow","aria-label":"지원처"}),draftIn("j-r",{placeholder:"직무",class:"in grow","aria-label":"직무"}),
       draftIn("j-d",{type:"date","aria-label":"마감일"}),
@@ -1964,7 +1975,7 @@ function jmLoad(force){
   JM.loading=true;JM.err=null;
   api("jobMail",{q:JM.q}).then(r=>{JM.d=r}).catch(e=>{JM.err=e.message}).finally(()=>{JM.loading=false;if(S.view==="job")render()});
 }
-// desk: 게임잡 공고 주소 한 장을 읽어 지원처로 넣는다. 그림 공고는 글자 읽기 때문에 수십 초가 걸릴 수 있다
+// desk: 게임잡·사람인·잡코리아 공고 주소 한 장을 읽어 지원처로 넣는다. 그림 공고는 글자 읽기 때문에 수십 초가 걸릴 수 있다
 async function jobFromUrl(){
   const url=(S.drafts["j-u"]||"").trim();if(!url||S.jobBusy)return;
   S.jobBusy=true;render();
