@@ -1682,7 +1682,8 @@ function gjScore(x,P){
   if(hit.length){s+=Math.min(6,hit.length*3);why.push([hit.map(k=>({unity:"Unity",unreal:"Unreal","c#":"C#","c++":"C++"})[k]||k).join("·"),"g"])}
   const ar=x.area||inf["근무지역"]||"";
   if(ar&&GJ_AREA[P.area]){if(GJ_AREA[P.area].some(a=>ar.includes(a))){s+=3;why.push([ar.replace(" > "," "),"g"])}else{s-=2;why.push([ar.replace(" > "," ")+" · 지역 밖","b"])}}
-  const c=inf["경력"]||"",m=/(\d+)\s*년/.exec(c),my=parseFloat(P.years);
+  // 경력 칸에 햇수가 없으면 제목의 「(7년 이상)」을 쓴다. 경력은 표시만 하고 내리지 않는다
+  const tm=/(\d+)\s*년\s*(?:이상|↑)/.exec(x.role||""),c0=inf["경력"]||"",c=!/\d+\s*년/.test(c0)&&tm?"경력 "+tm[1]+"년 이상":c0,m=/(\d+)\s*년/.exec(c),my=parseFloat(P.years);
   if(c&&!m){s+=1;why.push([c,"g"])}
   else if(m&&isNaN(my))why.push([c,""]);
   else if(m&&+m[1]<=my){s+=2;why.push([c+" · 충족","g"])}
