@@ -1360,10 +1360,9 @@ const HELP={
     {t:"근태",x:"야근, 휴가, 택시비, 급여를 기록한다.\n\n맨 위 숫자는 이번 달 야근 시간, 못 받은 택시비, 휴가, 남은 연차다.",sel:".kpis"},
     {t:"근태 기록",x:"유형(야근·연차·반차 등)을 고르고 날짜와 시간을 넣어 「저장」한다.\n\n택시비를 받으면 아래 기록에서 「받음」을 누른다.\n\n급여는 가려져 있다. 「보기」를 누를 때만 불러오고 기기에 저장하지 않는다.",card:"근태 기록"}],
   job:[
-    {t:"커리어",x:"공고가 들어와서 제출할 때까지를 다룬다.\n\n순서: 공고 메일 → 지원 현황 → 서류 준비 → 제출 → 지원처 시트에 기록\n\n맨 위 숫자는 단계마다 몇 곳인지다.",sel:".kpis"},
+    {t:"커리어",x:"공고가 들어와서 제출할 때까지를 다룬다.\n\n순서: 공고 메일 → 지원 현황 → 제출 → 지원처 시트에 기록\n\n맨 위 숫자는 단계마다 몇 곳인지다.",sel:".kpis"},
     {t:"지원 현황",x:"지원처 카드를 끌어 단계를 옮긴다.\n관심 → 서류 준비 → 지원 완료 → 면접 → 합격\n\n카드마다 마감까지 남은 날(D-day)이 붙는다.\n카드를 누르면 지원처 시트가 열린다.\n\n「공고 메일」의 「지원처로」를 누르면 메일 제목으로 새 지원처를 바로 만든다.",card:"지원 현황"},
-    {t:"지원처 시트",x:"카드를 누르면 지원처 시트가 열린다. 어디에 무엇으로 냈는지를 남기는 곳이다.\n\n지원 경로 · 공고 링크 · 지원서 주소(지원서를 다시 보거나 고치는 페이지)\n낸 서류 · 희망 연봉 · 자기소개서 문항\n\n공고를 주소로 넣었다면 읽어 둔 공고 내용이 맨 아래에 접혀 있다. 공고가 내려가도 다시 볼 수 있다.",sel:".sheet"},
-    {t:"서류 준비",x:"「서류 준비」 단계인 지원처마다 이력서 · 경력기술서 · 자기소개서 · 포트폴리오를 만든다.\n\n누르면 펼쳐져서 바로 고친다. 칸을 벗어나면 옵시디언에 저장된다.",card:"서류 준비"}],
+    {t:"지원처 시트",x:"카드를 누르면 지원처 시트가 열린다. 어디에 무엇으로 냈는지를 남기는 곳이다.\n\n지원 경로 · 공고 링크 · 지원서 주소(지원서를 다시 보거나 고치는 페이지)\n낸 서류 · 희망 연봉 · 자기소개서 문항\n\n게임잡 · 사람인 · 잡코리아 공고 링크가 있으면 공고 본문과 그림을 저절로 보관한다. 맨 아래 「공고 원문」을 펼치면 공고가 내려가도 다시 볼 수 있다.\n왼쪽 가운데 손잡이를 끌면 창이 넓어진다.",sel:".sheet"}],
   pf:[
     {t:"제출 서류",x:"지금 회사에 내는 이력서와 포트폴리오를 그대로 보는 곳이다.\n\n연결되면 뒤에서 미리 받아 둔다. 오른쪽 「이력서」 「포트폴리오」로 바로 바꿔 본다.\n「새 탭」은 크게 보거나 인쇄할 때 쓴다.\nportfolio 저장소에서 새로 뽑으면 다음 연결 때 바뀐다.\n\n연락처가 들어 있어 이 기기에는 저장하지 않는다(창을 닫으면 사라진다).",card:"제출 서류"},
     {t:"프로젝트 기간",x:"프로젝트마다 언제부터 언제까지 일했는지 보여 준다.\n경력기술서에 기간을 적을 때 쓴다.\n\n막대에 마우스를 올리면 날짜와 건수가 보인다.",card:"프로젝트 기간"}],
@@ -1811,7 +1810,7 @@ function jobsCard(){
   const js=S.data.jobs||[],main=STAGES.slice(0,5),rest=STAGES.slice(5);
   const col=st=>dropZone(h("div",{class:"col"},h("header",null,h("span",{class:"tag"},h("i",{style:`background:${SCOL[st]}`}),st),h("span",{class:"faint"},js.filter(j=>(j.st||"관심")===st).length)),
       js.filter(j=>(j.st||"관심")===st).sort((a,b)=>(a.d||"9")<(b.d||"9")?-1:1).map(j=>{const n=j.d?diff(dOf(j.d),TODAY()):null;
-        const el=h("button",{class:"kc",draggable:"true",onclick:()=>openSheet("jobs",j.id)},h("b",null,j.n||"(이름 없음)"),h("span",null,[j.role,j.ap?"지원 "+dOf(j.ap).slice(5).replace("-","/"):j.d?(n<0?`마감 지남`:n===0?"오늘 마감":`D-${n}`):null,j.st==="서류 준비"?`서류 ${docsOf(j.id).filter(docDone).length}/${docsOf(j.id).length}`:null].filter(Boolean).join(" · ")||"—"));
+        const el=h("button",{class:"kc",draggable:"true",onclick:()=>openSheet("jobs",j.id)},h("b",null,j.n||"(이름 없음)"),h("span",null,[j.role,j.ap?"지원 "+dOf(j.ap).slice(5).replace("-","/"):j.d?(n<0?`마감 지남`:n===0?"오늘 마감":`D-${n}`):null].filter(Boolean).join(" · ")||"—"));
         el.addEventListener("dragstart",e=>e.dataTransfer.setData("text/job",j.id));return el})),
     id=>{const j=byId(S.data.jobs,id);if(j&&j.st!==st){mutate({a:"update",x:{kind:"job",id,fields:stageFields(j,st)}},`「${st}」 단계로 옮겼습니다`)}},"text/job");
   return card("지원 현황",{icon:"star",count:`진행 ${js.filter(j=>!["합격","불합격","보류"].includes(j.st)).length}곳`,right:h("span",{class:"faint",style:"font-size:11.5px"},"카드를 끌어 단계 이동")},
@@ -1952,13 +1951,11 @@ function arcFold(j){
 }
 // 지원처 시트에서 고르는 값
 const JOB_VIA=["게임잡","사람인","잡코리아","원티드","회사 홈페이지","기타"],JOB_SENT=["이력서","경력기술서","포트폴리오","소스코드"];
-/* 서류 준비: 지원처별 서류를 옵시디언 「지원 서류」에서 읽고 바로 고침. 자소서는 문항 1개가 1줄 */
-const DOC_KINDS=["이력서","경력기술서","자기소개서","포트폴리오","기타"],DOC_ST=["미착수","초안","검토 중","최종","제출 완료"];
+/* 지원 서류: 지원처에 낸 서류(자소서는 문항 1개가 1줄)를 옵시디언 「지원 서류」에서 읽어 지원처 시트의 「낸 문서」에 보인다 */
+const DOC_ST=["미착수","초안","검토 중","최종","제출 완료"];
 const DOC_C={미착수:"",초안:"o",["검토 중"]:"o",최종:"g",["제출 완료"]:"g"};
 const docsOf=id=>(S.data.docs||[]).filter(d=>id==="common"?!(d.job||[]).length:(d.job||[]).some(x=>x.replace(/-/g,"")===id.replace(/-/g,""))).sort((a,b)=>(a.o??99)-(b.o??99));
 const docDone=d=>d.st==="최종"||d.st==="제출 완료";
-function docAdd(job,kind,t,o){
-  return mutate({a:"add",tmp:"tmp-d"+newCid(),x:{kind:"doc",fields:{t,kind,st:"미착수",job:job==="common"?[]:[job],o}}})}
 const docUp=(d,f,msg)=>mutate({a:"update",x:{kind:"doc",id:d.id,fields:f}},msg);
 function docRow(d){
   const id="doc-"+d.id,open=!!S.docOpen[d.id],v=S.drafts[id]??(d.body||""),n=v.length,over=d.lim&&n>d.lim;
@@ -1975,21 +1972,6 @@ function docRow(d){
         h("button",{class:"btn sm bad",onclick:e=>{const b=e.currentTarget;if(b.dataset.arm){mutate({a:"trash",x:{kind:"doc",id:d.id}},"옵시디언 휴지통으로 옮겼습니다")}else{b.dataset.arm="1";b.textContent="한 번 더 누르면 삭제"}}},"삭제")),
       d.file?h("div",null,h("b",null,"파일 "),d.file):null):null);
 }
-function docsCard(){
-  const js=(S.data.jobs||[]).filter(j=>j.st==="서류 준비"),tabs=[...js.map(j=>[j.id,j.n,j]),["common","공통 기준본",null]];
-  if(!tabs.some(t=>t[0]===S.docJob))S.docJob=tabs[0][0];
-  const cur=tabs.find(t=>t[0]===S.docJob),ds=docsOf(S.docJob),job=cur[2],n=job&&job.d?diff(dOf(job.d),TODAY()):null,add=S.drafts["doc-q"]||"";
-  const tab=([id,name])=>{const a=docsOf(id);return h("button",{"aria-pressed":String(S.docJob===id),onclick:()=>{S.docJob=id;render()}},`${name} ${a.filter(docDone).length}/${a.length}`)};
-  const missing=job?DOC_KINDS.slice(0,4).filter(k=>!ds.some(d=>d.kind===k)):[];
-  const groups=[...(job?DOC_KINDS:["기준본","이력서","경력기술서","기타"])].map(k=>[k,ds.filter(d=>d.kind===k)]).filter(([,a])=>a.length);
-  return card("서류 준비",{icon:"work",count:job?(n==null?job.n:n<0?`${job.n} · 마감 지남`:`${job.n} · D-${n}`):"모든 지원서의 기준본"},
-    !Array.isArray(S.data.docs)?h("div",{class:"banner"},"서버 재배포 후 사용할 수 있습니다"):null,
-    h("div",{class:"seg",role:"group","aria-label":"지원처"},tabs.map(tab)),
-    groups.length?groups.map(([k,a])=>h("div",null,h("div",{class:"sec-t"},`${k} ${a.length}`),h("div",{class:"bk-l"},a.map(docRow)))):h("div",{class:"empty"},"아직 서류가 없습니다"),
-    h("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},missing.map(k=>h("button",{class:"btn sm",onclick:()=>docAdd(job.id,k,`${job.n} · ${k}`,DOC_KINDS.indexOf(k)*10)},"+ "+k)),
-      job?draftIn("doc-q",{class:"in grow",placeholder:"자기소개서 문항 추가 (예: 지원 동기)","aria-label":"문항",onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing&&(S.drafts["doc-q"]||"").trim()){const t=S.drafts["doc-q"].trim();S.drafts["doc-q"]="";docAdd(job.id,"자기소개서",t,20+ds.length)}}}):null));
-}
-
 /* ═════════ 음악 (유튜브) ═════════ */
 
 /* ═════════ desk: 원본에서 다시 옮겨 온 화면 (jobSheet) ═════════ */
@@ -2019,7 +2001,7 @@ function jobSheet(){
     h("footer",null,h("span",{style:"flex:1"}),h("button",{class:"btn bad",onclick:e=>{const b=e.currentTarget;if(b.dataset.arm){trash("job",j.id,"jobs");S.sel=null}else{b.dataset.arm="1";b.textContent="한 번 더 누르면 삭제"}}},"휴지통으로")));
 }
 
-S.docOpen={};S.docJob=null;
+S.docOpen={};
 S.mf={main:"all"};S.mailOpen={};S.mailBody={};
 /* ═════════ desk: 원본에서 다시 옮겨 온 화면 (viewJob, mailCard, mailSheet, jmLoad, jmOpen) ═════════ */
 const JM={d:null,loading:false,err:null,q:ls.get("desk:jobq","")};
@@ -2056,7 +2038,7 @@ function viewJob(){
       h("div",{class:"body",onclick:()=>jmOpen(m)},h("span",{class:"tt"},m.subj),h("div",{class:"meta"},h("span",null,fmtMD(dOf(m.at))),h("span",null,m.from))),
       h("button",{class:"btn sm",onclick:()=>{S.drafts["j-n"]=m.subj.replace(/^\[[^\]]*\]\s*/,"").slice(0,40);render();const el=$("#j-n");if(el){el.scrollIntoView({block:"center"});el.focus();el.select()}}},"지원처로")))):(!JM.loading&&!JM.err?h("div",{class:"empty"},"찾은 메일이 없습니다"):null),
     h("div",{class:"row"},draftIn("jm-q",{class:"in grow",placeholder:"기본: 제목에 채용·공고·면접·서류전형·입사지원","aria-label":"메일 검색 조건",onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)save()}}),h("button",{class:"btn ghost sm",onclick:save},"검색 조건 저장")));
-  return [h("div",{class:"kpis",style:"grid-template-columns:repeat(6,minmax(0,1fr))"},flow.map(([n,v,s])=>kpi(n,v,"건",s))),jobsCard(),gjCard(),mailC,docsCard()];
+  return [h("div",{class:"kpis",style:"grid-template-columns:repeat(6,minmax(0,1fr))"},flow.map(([n,v,s])=>kpi(n,v,"건",s))),jobsCard(),gjCard(),mailC];
 }
 const gmailUrl=(acct,id)=>`https://mail.google.com/mail/u/?authuser=${encodeURIComponent(acct||"")}#all/${id}`;
 function mailBox(src){return S.data} // desk: 구글 계정이 하나다
