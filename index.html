@@ -1995,7 +1995,9 @@ function jobSheet(){
       j.link?h("a",{class:"btn ghost sm",href:j.link,target:"_blank",rel:"noopener",style:"justify-self:start"},"공고 열기",ic("ext")):null,
       h("div",{class:"field"},h("label",null,"공고 원문"),h("textarea",{class:"in",id:"js-p",rows:"6",maxlength:"1900",value:j.post||"",placeholder:"주요 업무 / 자격 요건 / 우대 사항을 제목 줄째 붙여 넣으세요",onchange:e=>up({post:e.target.value.slice(0,1900)||null},"저장했습니다")})),postView(j,up),
       h("div",{class:"field"},h("label",null,`지원 체크리스트 ${jobCk(j).length}/${JOB_CK.length}`),h("div",{class:"chips"},JOB_CK.map((n,i)=>{const on=jobCk(j).includes(i);return h("button",{class:"chip","aria-pressed":String(on),onclick:()=>{const c=new Set(jobCk(j));on?c.delete(i):c.add(i);up({chk:[...c].sort((a,b)=>a-b).join(",")},"저장했습니다")}},n)}))),
-      fld("메모","js-m","memo",{rows:"5",placeholder:"준비할 서류, 면접 질문, 연봉 등"})),
+      fld("메모","js-m","memo",{rows:"5",placeholder:"준비할 서류, 면접 질문, 연봉 등"}),
+      // 지원 뒤에도 낸 서류(자소서 문항 등)를 다시 보고 복사할 수 있게 지원처 시트에 보인다
+      docsOf(j.id).length?h("div",{class:"field"},h("label",null,`서류 ${docsOf(j.id).length}개`),...docsOf(j.id).map(docRow)):null),
     h("footer",null,h("span",{style:"flex:1"}),h("button",{class:"btn bad",onclick:e=>{const b=e.currentTarget;if(b.dataset.arm){trash("job",j.id,"jobs");S.sel=null}else{b.dataset.arm="1";b.textContent="한 번 더 누르면 삭제"}}},"휴지통으로")));
 }
 
