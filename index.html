@@ -392,7 +392,7 @@ tr.cur td{background:rgba(91,122,153,.1)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .pfslot{margin:0 -16px -14px;border-top:.5px solid var(--line)}
 .pfdoc{border-radius:0 0 var(--r) var(--r);overflow:hidden;background:#e9eaee}
-.arcdoc{display:block;width:100%;height:70vh;border:.5px solid var(--line);border-radius:8px;background:#fff}
+.arcdoc{display:block;width:100%;height:60vh;border:.5px solid var(--line);border-radius:8px;background:#fff}
 .pfdoc iframe{display:block;width:100%;border:0;background:#e9eaee}
 .chip{border:0;background:var(--fill);border-radius:20px;padding:4px 11px;font-size:12.5px}
 .chip:hover{background:var(--fill-2)}
@@ -1921,11 +1921,15 @@ function viewPf(){
 /* 공고 보관: 지원처의 공고 본문(글과 그림)을 서버가 「공고 보관」 폴더에 한 파일로 남긴다. 공고 주소가 사라져도 낸 공고를 다시 본다.
    게임잡·사람인·잡코리아 공고 링크가 있고 아직 보관하지 않은 지원처는 화면을 열면 뒤에서 저절로 보관한다(버튼 없음).
    시트 맨 아래 「공고 원문」을 펼치면 받아 온다. 받은 파일은 메모리에만 둔다 */
-const ARC={html:{},busy:{},err:{},open:{},tried:{}};
+const ARC={html:{},busy:{},err:{},open:{},tried:{},h:{}};
+// 공고 창을 공고 길이만큼 늘린다(긴 그림 공고도 창 안에서 잘려 보이지 않게, 오른쪽 창 스크롤 하나로 끝까지 본다). 보관본 안에서 높이만 알려 준다
+const ARC_H='<script>(function(){var s=function(){parent.postMessage({deskArcHeight:document.documentElement.scrollHeight},"*")};addEventListener("load",s);new ResizeObserver(s).observe(document.documentElement)})()<\/script>';
+addEventListener("message",e=>{const n=e.data&&e.data.deskArcHeight;if(typeof n!=="number"||n<=0)return;
+  KEEP.forEach((f,k)=>{if(k.startsWith("arc:")&&f.contentWindow===e.source){const v=Math.min(Math.ceil(n),60000);ARC.h[k.slice(4)]=v;f.style.height=v+"px"}})});
 const arcOk=j=>/^https?:\/\/(www\.)?(gamejob|saramin|jobkorea)\.co\.kr\//i.test(j.link||"");
 async function arcSave(j){
   ARC.busy[j.id]=1;delete ARC.err[j.id];
-  try{const r=await api("jobSave",{id:j.id});const x=byId(S.data.jobs,j.id);if(x)x.arc=r.at;delete ARC.html[j.id];keepDrop("arc:"+j.id)}
+  try{const r=await api("jobSave",{id:j.id});const x=byId(S.data.jobs,j.id);if(x){x.arc=r.at;if(r.post!=null)x.post=r.post}delete ARC.html[j.id];keepDrop("arc:"+j.id)}
   catch(e){ARC.err[j.id]=e.message}
   finally{delete ARC.busy[j.id];render()}
 }
@@ -1943,7 +1947,7 @@ function arcFold(j){
   const note=s=>h("div",{class:"faint",style:"font-size:12px;margin-top:8px"},s);
   return h("details",{class:"field",open:!!ARC.open[j.id],ontoggle:e=>{const o=e.currentTarget.open;if(o!==!!ARC.open[j.id]){ARC.open[j.id]=o;render()}}},
     h("summary",{style:"cursor:pointer;font-size:12.5px;color:var(--fg2)"},"공고 원문",j.arc?h("span",{class:"faint"},` · ${dOf(j.arc)} 보관`):busy?h("span",{class:"faint"}," · 보관하는 중"):null),
-    j.arc?(html?[keepSlot("arc:"+j.id,()=>h("iframe",{class:"arcdoc",title:"공고 원문",sandbox:"allow-popups allow-popups-to-escape-sandbox",srcdoc:html})),
+    j.arc?(html?[keepSlot("arc:"+j.id,()=>h("iframe",{class:"arcdoc",title:"공고 원문",sandbox:"allow-scripts allow-popups allow-popups-to-escape-sandbox",srcdoc:html+ARC_H,style:ARC.h[j.id]?`height:${ARC.h[j.id]}px`:null})),
         h("button",{class:"btn ghost sm",style:"margin-top:6px",onclick:tab},"새 탭에서 크게 보기",ic("ext"))]
       :note(err?"공고를 받아 오지 못했습니다 · "+err:"받아 오는 중…"))
     :[busy?note("공고 본문과 그림을 보관하는 중…"):err?note("보관하지 못했습니다 · "+err):null,

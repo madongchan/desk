@@ -263,7 +263,10 @@ const arcName_ = function (id) {
 function ocr_(url) {
   const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) throw new Error('그림을 받지 못했습니다');
-  const blob = r.getBlob(), bytes = blob.getBytes(), size = bytes.length;
+  return ocrBlob_(r.getBlob());
+}
+function ocrBlob_(blob) {
+  const bytes = blob.getBytes(), size = bytes.length;
   if (size < 30 * 1024) return '';
   const type = imgType_(bytes);
   if (!type) throw new Error('그림 파일이 아닙니다');
@@ -737,21 +740,26 @@ const ACTIONS = {
     if (!u) throw new Error('게임잡·사람인·잡코리아 공고 주소가 있어야 보관할 수 있습니다');
     const body = webText_(u.body);
     if (!body || body.replace(/<[^>]+>/g, '').trim().length < 20) throw new Error('공고 본문을 읽지 못했습니다. 이미 내려간 공고일 수 있습니다');
-    const imgs = {};
+    // 그림은 통째로 파일에 넣고, 글자도 읽어(OCR) 글로 남긴다. 공고를 그림으로 올린 회사가 많다
+    const imgs = {}, read = [];
     jobImages(body, 30).forEach(function (src) {
       try {
         // 게임잡 그림 주소에는 역슬래시가 그대로 들어 있다(FN=\\Tong_…). 그대로는 주소로 받지 않아 %5C로 바꿔 받는다
         const r = UrlFetchApp.fetch(src.replace(/\\/g, '%5C'), { muteHttpExceptions: true });
         if (r.getResponseCode() !== 200) return;
-        const bytes = r.getBlob().getBytes(), type = imgType_(bytes);
-        if (type && bytes.length <= 8 * 1024 * 1024) imgs[src] = 'data:' + type + ';base64,' + Utilities.base64Encode(bytes);
+        const blob = r.getBlob(), bytes = blob.getBytes(), type = imgType_(bytes);
+        if (!type || bytes.length > 8 * 1024 * 1024) return;
+        imgs[src] = 'data:' + type + ';base64,' + Utilities.base64Encode(bytes);
+        try { const t = ocrBlob_(blob); if (t) read.push(t); } catch (err) { /* 글자를 못 읽어도 그림은 남긴다 */ }
       } catch (err) { /* 못 받은 그림은 원래 주소로 남긴다 */ }
     });
+    const text = htmlText_(body), post = read.length && text ? read.join('\n') + '\n\n── 글로 적힌 부분 ──\n' + text : read.join('\n') || text;
     const at = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
-    const html = jobArchiveHtml({ n: j.n, role: j.role, link: u.link, at: at }, body, imgs), dir = arcFolder_(folder, true), f = findFile_(dir, name);
+    const html = jobArchiveHtml({ n: j.n, role: j.role, link: u.link, at: at }, body, imgs, read.join('\n\n')), dir = arcFolder_(folder, true), f = findFile_(dir, name);
     if (f) f.setContent(html); else dir.createFile(name, html, 'text/html');
-    ACTIONS.update({ kind: 'job', id: a.id, fields: { arc: at } }, folder);
-    return { at: at, imgs: Object.keys(imgs).length };
+    const fields = { arc: at, post: post.slice(0, JOB_POST_MAX) };
+    ACTIONS.update({ kind: 'job', id: a.id, fields: fields }, folder);
+    return { at: at, imgs: Object.keys(imgs).length, read: read.length, post: fields.post };
   },
 
   /** 보관한 공고 한 파일. 「공고 보관」 폴더의 지원처 번호.html만 읽는다. */

@@ -487,8 +487,10 @@ g.web[GJ + '/Recruit/GI_Read_Comt_Ifrm?gno=79'] = { text: '<html><head><style>.a
   '<img src="https://cdn.example/poster.jpg"><img src="https://file.example/View?FN=\\Tong_1.png"><img src="https://cdn.example/없는그림.jpg"><iframe src="https://evil.example"></iframe></body></html>' };
 const png = Buffer.alloc(40); png[0] = 0x89; png[1] = 0x50;
 g.web['https://file.example/View?FN=%5CTong_1.png'] = { bytes: png, type: 'image/png' };   // 역슬래시는 %5C로 바꿔 받는다
+g.ocr.text = '모집 분야\n  클라이언트 개발 ';
 r = post('jobSave', { id: arcId });
 assert.strictEqual(r.ok, true, r.error);
+assert.strictEqual(r.data.read, 1);                                                            // 큰 그림만 글자를 읽는다(작은 그림은 넘긴다)
 assert.strictEqual(r.data.imgs, 2);
 const arc = post('jobArc', { id: arcId }).data.html;
 assert.match(arc, /보관게임즈/); assert.match(arc, /담당 업무: 클라이언트 개발/); assert.match(arc, /\.a\{color:red\}/);
@@ -496,6 +498,8 @@ assert.match(arc, /src="data:image\/jpeg;base64,/); assert.match(arc, /src="data
 assert.match(arc, /src="https:\/\/cdn\.example\/없는그림\.jpg"/);                                   // 못 받은 그림은 원래 주소로 남긴다
 assert.doesNotMatch(arc, /<script|onclick|<iframe/i);                                          // 보관본은 읽기만 한다
 assert.match(post('load', {}).data.jobs.find(j => j.id === arcId).arc, /^\d{4}-\d{2}-\d{2}$/);
+assert.match(arc, /그림에서 읽은 글<\/b><pre>모집 분야\n클라이언트 개발<\/pre>/);                 // 그림에서 읽은 글도 보관본에 붙인다
+assert.strictEqual(post('load', {}).data.jobs.find(j => j.id === arcId).post, '모집 분야\n클라이언트 개발\n\n── 글로 적힌 부분 ──\n담당 업무: 클라이언트 개발');
 assert.match(post('jobArc', { id: 'nope00' }).error, /보관한 공고가 없습니다/);
 post('update', { kind: 'job', id: arcId, fields: { link: 'https://evil.example/x' } });
 assert.match(post('jobSave', { id: arcId }).error, /공고 주소가 있어야/);                         // 지원처 링크가 세 사이트 공고일 때만 읽는다

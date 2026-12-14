@@ -492,8 +492,9 @@ function jobImages(bodyHtml, max) {
 /**
  * 공고 본문을 한 파일로 보관할 HTML. 본문 틀의 글은 그대로, 그림은 받아 둔 data 주소(imgs: 원래 주소 → data 주소)로 바꿔 넣는다.
  * 보관본은 읽기만 하므로 스크립트, 안쪽 틀, 이벤트 속성은 뺀다. 머리에 회사, 직무, 원래 주소, 보관한 날을 적는다.
+ * read는 그림에서 읽은 글이다. 있으면 본문 아래에 따로 붙인다(그림만 있는 공고도 글로 찾아 읽게).
  */
-function jobArchiveHtml(meta, bodyHtml, imgs) {
+function jobArchiveHtml(meta, bodyHtml, imgs, read) {
   const src = String(bodyHtml || ''), m = /<body[^>]*>([\s\S]*)<\/body>/i.exec(src);
   const styles = (src.match(/<style[\s\S]*?<\/style>|<link[^>]+rel=["']?stylesheet[^>]*>/gi) || []).join('\n');
   const body = (m ? m[1] : src).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
@@ -505,11 +506,13 @@ function jobArchiveHtml(meta, bodyHtml, imgs) {
   const esc = function (s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>' + esc(meta.n) + ' · ' + esc(meta.role) + '</title>\n' + styles +
     '\n<style>body{margin:0;background:#fff;color:#111}.desk-arc{font:13px/1.6 sans-serif;padding:10px 16px;background:#eef0f3;border-bottom:1px solid #d5d8dd;color:#333}' +
-    '.desk-arc b{font-size:14px;color:#111}.desk-body{padding:16px}.desk-body img{max-width:100%;height:auto}' +
+    '.desk-arc b{font-size:14px;color:#111}.desk-read{margin:0 16px 16px;padding:12px 14px;background:#f5f6f8;border-radius:8px;font:13px/1.7 sans-serif;color:#222}' +
+    '.desk-read pre{white-space:pre-wrap;font:inherit;margin:6px 0 0}.desk-body{padding:16px}.desk-body img{max-width:100%;height:auto}' +
     // 잡코리아 본문은 처음에 숨겨 두고 페이지 스크립트가 보이게 바꾼다. 보관본에는 스크립트가 없어 여기서 보이게 한다
     '.desk-body .invisible{visibility:visible!important}.desk-body .opacity-0{opacity:1!important}</style></head><body>' +
     '<div class="desk-arc"><b>' + esc(meta.n) + '</b> · ' + esc(meta.role) + '<br>' + esc(meta.at) + ' 보관 · 원래 주소 ' + esc(meta.link) + '</div>' +
-    '<div class="desk-body">' + body + '</div></body></html>';
+    '<div class="desk-body">' + body + '</div>' +
+    (read ? '<div class="desk-read"><b>그림에서 읽은 글</b><pre>' + esc(read) + '</pre></div>' : '') + '</body></html>';
 }
 
 if (typeof module !== 'undefined') {
