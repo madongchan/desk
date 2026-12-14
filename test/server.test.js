@@ -477,6 +477,29 @@ assert.match(r.data.read.error, /Request Too Large/);
 g.ocr.fail = false;
 assert.match(post('jobFetch', { url: GJ + '/Recruit/GI_Read/View?GI_No=404' }).error, /공고를 읽지 못했습니다/);
 
+// 공고 보관: 지원처 링크의 본문 틀과 그림을 받아 「공고 보관」 폴더에 지원처 번호.html로 남기고, 지원처에 보관한 날을 적는다
+r = post('add', { kind: 'job', fields: { n: '보관게임즈', role: '클라이언트', link: GJ + '/Recruit/GI_Read/View?GI_No=79', st: '지원 완료' } });
+const arcId = r.data.id;
+assert.match(post('jobSave', { id: 'nope00' }).error, /지원처를 찾지 못했습니다/);
+assert.match(post('jobSave', { id: '../x.md' }).error, /지원처 번호가 잘못되었습니다/);   // 번호 모양이 아니면 파일 이름으로 쓰지 않는다
+assert.match(post('jobSave', { id: arcId }).error, /공고 본문을 읽지 못했습니다/);
+g.web[GJ + '/Recruit/GI_Read_Comt_Ifrm?gno=79'] = { text: '<html><head><style>.a{color:red}</style><script>alert(1)</script></head><body><p class="a" onclick="x()">담당 업무: 클라이언트 개발</p>' +
+  '<img src="https://cdn.example/poster.jpg"><img src="https://file.example/View?FN=\\Tong_1.png"><img src="https://cdn.example/없는그림.jpg"><iframe src="https://evil.example"></iframe></body></html>' };
+const png = Buffer.alloc(40); png[0] = 0x89; png[1] = 0x50;
+g.web['https://file.example/View?FN=%5CTong_1.png'] = { bytes: png, type: 'image/png' };   // 역슬래시는 %5C로 바꿔 받는다
+r = post('jobSave', { id: arcId });
+assert.strictEqual(r.ok, true, r.error);
+assert.strictEqual(r.data.imgs, 2);
+const arc = post('jobArc', { id: arcId }).data.html;
+assert.match(arc, /보관게임즈/); assert.match(arc, /담당 업무: 클라이언트 개발/); assert.match(arc, /\.a\{color:red\}/);
+assert.match(arc, /src="data:image\/jpeg;base64,/); assert.match(arc, /src="data:image\/png;base64,/);
+assert.match(arc, /src="https:\/\/cdn\.example\/없는그림\.jpg"/);                                   // 못 받은 그림은 원래 주소로 남긴다
+assert.doesNotMatch(arc, /<script|onclick|<iframe/i);                                          // 보관본은 읽기만 한다
+assert.match(post('load', {}).data.jobs.find(j => j.id === arcId).arc, /^\d{4}-\d{2}-\d{2}$/);
+assert.match(post('jobArc', { id: 'nope00' }).error, /보관한 공고가 없습니다/);
+post('update', { kind: 'job', id: arcId, fields: { link: 'https://evil.example/x' } });
+assert.match(post('jobSave', { id: arcId }).error, /공고 주소가 있어야/);                         // 지원처 링크가 세 사이트 공고일 때만 읽는다
+
 // 공고 목록: 목록 한 장을 읽고, 공고별 조건 요약은 다섯 장씩 끊어 받아 기억해 둔다. 저장은 하지 않는다
 assert.match(post('jobList', {}).error, /목록을 읽지 못했습니다/);
 const row = no => '<a href="/Recruit/GI_Read/View?GI_No=' + no + '" onclick="GA_Application_Prdt(\'02_공고클릭\', \'Y\', \'공고 ' + no + '\', \'' + no + '\', \'회사 ' + no + '\', \'관\', ' +
@@ -569,6 +592,6 @@ root._files.pop();
 const snapshot = root._files.map(x => x.getName() + x.getBlob().getDataAsString()).join('\u0000');
 ctx.selfCheck();
 assert.strictEqual(root._files.map(x => x.getName() + x.getBlob().getDataAsString()).join('\u0000'), snapshot);
-assert.strictEqual(root._subs[0].getName(), '_점검');
+assert.ok(root._subs.some(s => s.getName() === '_점검'));   // 공고 보관 폴더도 있어 이름으로 찾는다
 
 console.log('server.test.js 통과');

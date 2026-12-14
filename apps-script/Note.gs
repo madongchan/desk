@@ -35,6 +35,8 @@ const KINDS = {
     keys: { role: '직무', st: '단계', d: '마감', ap: '지원일', link: '링크', memo: '메모', chk: '진행 체크', post: '공고 내용',
       // 어디에 무엇으로 냈나: 지원 경로, 지원서를 다시 여는 주소, 낸 서류(쉼표로 이은 이름), 희망 연봉(만원)
       via: '지원 경로', apl: '지원서 주소', sent: '낸 서류', sal: '희망 연봉',
+      // 공고 본문(글과 그림)을 「공고 보관」 폴더에 한 파일로 보관한 날. 공고 주소가 사라져도 낸 공고를 다시 본다
+      arc: '공고 보관',
       // 제출에 넣을 ⭐ 경험과 경험마다 판단 근거 한 줄. 화면이 JSON 한 줄로 적는다
       ev: '제출 경험' } },
   doc: { file: '지원 서류.md', check: false, num: ['lim', 'o'], list: ['job'],
@@ -476,20 +478,43 @@ function jobEngines(html) {
     .filter(function (e) { return e[1].test(t); }).map(function (e) { return e[0]; }).join(', ');
 }
 
-/** 본문 틀에 넣은 그림의 주소. 공고를 그림으로 올린 회사가 많다. https만, 겹친 것은 한 번만, 네 장까지. */
-function jobImages(bodyHtml) {
-  const out = [], re = /<img[^>]+src=["']([^"']+)["']/gi;
+/** 본문 틀에 넣은 그림의 주소. 공고를 그림으로 올린 회사가 많다. https만, 겹친 것은 한 번만, max장까지(기본 4, 글자 읽기용). */
+function jobImages(bodyHtml, max) {
+  const out = [], re = /<img[^>]+src=["']([^"']+)["']/gi, n = max || 4;
   let m;
-  while ((m = re.exec(String(bodyHtml || ''))) && out.length < 4) {
+  while ((m = re.exec(String(bodyHtml || ''))) && out.length < n) {
     const u = m[1].trim().replace(/^\/\//, 'https://');
     if (/^https:\/\//i.test(u) && out.indexOf(u) < 0) out.push(u);
   }
   return out;
 }
 
+/**
+ * 공고 본문을 한 파일로 보관할 HTML. 본문 틀의 글은 그대로, 그림은 받아 둔 data 주소(imgs: 원래 주소 → data 주소)로 바꿔 넣는다.
+ * 보관본은 읽기만 하므로 스크립트, 안쪽 틀, 이벤트 속성은 뺀다. 머리에 회사, 직무, 원래 주소, 보관한 날을 적는다.
+ */
+function jobArchiveHtml(meta, bodyHtml, imgs) {
+  const src = String(bodyHtml || ''), m = /<body[^>]*>([\s\S]*)<\/body>/i.exec(src);
+  const styles = (src.match(/<style[\s\S]*?<\/style>|<link[^>]+rel=["']?stylesheet[^>]*>/gi) || []).join('\n');
+  const body = (m ? m[1] : src).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(<img[^>]+src=["'])([^"']+)(["'])/gi, function (all, a, u, b) {
+      const k = u.trim().replace(/^\/\//, 'https://');
+      return imgs && Object.prototype.hasOwnProperty.call(imgs, k) ? a + imgs[k] + b : all;
+    });
+  const esc = function (s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>' + esc(meta.n) + ' · ' + esc(meta.role) + '</title>\n' + styles +
+    '\n<style>body{margin:0;background:#fff;color:#111}.desk-arc{font:13px/1.6 sans-serif;padding:10px 16px;background:#eef0f3;border-bottom:1px solid #d5d8dd;color:#333}' +
+    '.desk-arc b{font-size:14px;color:#111}.desk-body{padding:16px}.desk-body img{max-width:100%;height:auto}' +
+    // 잡코리아 본문은 처음에 숨겨 두고 페이지 스크립트가 보이게 바꾼다. 보관본에는 스크립트가 없어 여기서 보이게 한다
+    '.desk-body .invisible{visibility:visible!important}.desk-body .opacity-0{opacity:1!important}</style></head><body>' +
+    '<div class="desk-arc"><b>' + esc(meta.n) + '</b> · ' + esc(meta.role) + '<br>' + esc(meta.at) + ' 보관 · 원래 주소 ' + esc(meta.link) + '</div>' +
+    '<div class="desk-body">' + body + '</div></body></html>';
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
     KINDS: KINDS, listRecords: listRecords, ensureIds: ensureIds, addRecord: addRecord,
-    updateRecord: updateRecord, takeRecord: takeRecord, cleanTitle: cleanTitle, parseLog: parseLog, parseCommits: parseCommits, parseJobPage: parseJobPage, jobImages: jobImages, jobCompany: jobCompany, parseJobList: parseJobList, parseSaraminList: parseSaraminList, parseJobkoreaList: parseJobkoreaList, parseOgJob: parseOgJob, jobEngines: jobEngines,
+    updateRecord: updateRecord, takeRecord: takeRecord, cleanTitle: cleanTitle, parseLog: parseLog, parseCommits: parseCommits, parseJobPage: parseJobPage, jobImages: jobImages, jobCompany: jobCompany, parseJobList: parseJobList, parseSaraminList: parseSaraminList, parseJobkoreaList: parseJobkoreaList, parseOgJob: parseOgJob, jobEngines: jobEngines, jobArchiveHtml: jobArchiveHtml,
   };
 }

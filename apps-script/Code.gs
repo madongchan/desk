@@ -232,15 +232,40 @@ function webText_(url) {
  * 그림 한 장에서 글자를 읽는다(OCR). 구글 드라이브에 그림을 올리면서 구글 문서로 바꿔 달라고 하면 글자를 읽어 준다.
  * 읽으려고 만든 임시 문서는 바로 지운다. 30KB보다 작은 그림(로고, 배너)과 6MB보다 큰 그림은 읽지 않는다.
  */
+// 서버가 붙인 표시(Content-Type)는 믿지 않는다. 그림인데 표시 없이 보내는 곳도, 반대인 곳도 있다. 파일 앞머리로 가린다
+function imgType_(bytes) {
+  const b = function (i) { return bytes[i] & 0xFF; };
+  return b(0) === 0xFF && b(1) === 0xD8 ? 'image/jpeg' : b(0) === 0x89 && b(1) === 0x50 ? 'image/png'
+    : b(0) === 0x47 && b(1) === 0x49 ? 'image/gif' : b(8) === 0x57 && b(9) === 0x45 ? 'image/webp' : null;
+}
+
+/** 게임잡·사람인·잡코리아 공고 주소에서 번호만 뽑아, 공고 페이지와 본문 틀 주소를 서버가 다시 만든다. 다른 주소면 null. */
+function jobUrls_(url) {
+  const u = String(url || '').trim(), gj = JOB_URL_RE.exec(u), sr = SR_URL_RE.exec(u), jk = JK_URL_RE.exec(u);
+  if (!gj && !sr && !jk) return null;
+  // 본문은 세 곳 다 따로 된 틀에 있다. 잡코리아는 게임잡과 같은 회사라 틀 주소 모양이 같다
+  return { gj: !!gj, link: gj ? JOB_VIEW_URL + gj[1] : sr ? SR_VIEW_URL + sr[1] : JK_VIEW_URL + jk[1],
+    body: gj ? 'https://www.gamejob.co.kr/Recruit/GI_Read_Comt_Ifrm?gno=' + gj[1]
+      : sr ? 'https://www.saramin.co.kr/zf_user/jobs/relay/view-detail?rec_idx=' + sr[1] : 'https://www.jobkorea.co.kr/Recruit/GI_Read_Comt_Ifrm?Gno=' + jk[1] };
+}
+
+const ARC_DIR = '공고 보관';
+function arcFolder_(folder, make) {
+  const it = folder.getFoldersByName(ARC_DIR);
+  while (it.hasNext()) { const f = it.next(); if (!(f.isTrashed && f.isTrashed())) return f; }
+  return make ? folder.createFolder(ARC_DIR) : null;
+}
+const arcName_ = function (id) {
+  if (!/^[a-z0-9]{6}$/.test(String(id || ''))) throw new Error('지원처 번호가 잘못되었습니다');
+  return id + '.html';
+};
+
 function ocr_(url) {
   const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) throw new Error('그림을 받지 못했습니다');
   const blob = r.getBlob(), bytes = blob.getBytes(), size = bytes.length;
   if (size < 30 * 1024) return '';
-  // 서버가 붙인 표시(Content-Type)는 믿지 않는다. 그림인데 표시 없이 보내는 곳도, 반대인 곳도 있다. 파일 앞머리로 가린다
-  const b = function (i) { return bytes[i] & 0xFF; };
-  const type = b(0) === 0xFF && b(1) === 0xD8 ? 'image/jpeg' : b(0) === 0x89 && b(1) === 0x50 ? 'image/png'
-    : b(0) === 0x47 && b(1) === 0x49 ? 'image/gif' : null;
+  const type = imgType_(bytes);
   if (!type) throw new Error('그림 파일이 아닙니다');
   blob.setContentType(type);
   if (size > 6 * 1024 * 1024) throw new Error('그림이 너무 큽니다(6MB 초과)');
@@ -685,13 +710,10 @@ const ACTIONS = {
    * 사이트를 훑지 않는다. 누를 때 그 한 장(공고 페이지, 본문 틀, 본문에 넣은 그림)만 읽는다.
    */
   jobFetch: function (a) {
-    const url = String(a.url || '').trim(), gj = JOB_URL_RE.exec(url), sr = SR_URL_RE.exec(url), jk = JK_URL_RE.exec(url);
-    if (!gj && !sr && !jk) throw new Error('게임잡·사람인·잡코리아 공고 주소만 가져올 수 있습니다');
-    // 본문은 세 곳 다 따로 된 틀에 있다. 잡코리아는 게임잡과 같은 회사라 틀 주소 모양이 같다
-    const link = gj ? JOB_VIEW_URL + gj[1] : sr ? SR_VIEW_URL + sr[1] : JK_VIEW_URL + jk[1];
-    const body = webText_(gj ? 'https://www.gamejob.co.kr/Recruit/GI_Read_Comt_Ifrm?gno=' + gj[1]
-      : sr ? 'https://www.saramin.co.kr/zf_user/jobs/relay/view-detail?rec_idx=' + sr[1] : 'https://www.jobkorea.co.kr/Recruit/GI_Read_Comt_Ifrm?Gno=' + jk[1]);
-    const job = gj ? parseJobPage(webText_(link), body) : parseOgJob(webText_(link), body);
+    const u = jobUrls_(a.url);
+    if (!u) throw new Error('게임잡·사람인·잡코리아 공고 주소만 가져올 수 있습니다');
+    const link = u.link, body = webText_(u.body);
+    const job = u.gj ? parseJobPage(webText_(link), body) : parseOgJob(webText_(link), body);
     if (!job.n && !job.role) throw new Error('공고를 읽지 못했습니다. 마감됐거나 주소가 바뀌었을 수 있습니다');
     // 공고를 그림으로 올린 회사가 많고 그쪽이 더 정확하다. 그림에서 읽은 글을 앞에 둔다
     const read = [], errors = [];
@@ -701,6 +723,42 @@ const ACTIONS = {
     const post = read.length && job.post ? read.join('\n') + '\n\n── 글로 적힌 부분 ──\n' + job.post : read.join('\n') || job.post;
     return { fields: { n: job.n, role: job.role, d: job.d, link: link, memo: job.memo, post: post.slice(0, JOB_POST_MAX), st: '관심' },
       read: { text: job.post.length, images: read.length, failed: errors.length, error: errors[0] || null } };
+  },
+
+  /**
+   * 지원처의 공고 본문(글과 그림)을 「공고 보관」 폴더에 지원처 번호.html 한 파일로 보관하고, 지원처에 보관한 날을 적는다.
+   * 지원처 링크가 게임잡·사람인·잡코리아 공고일 때만, 그 공고의 본문 틀과 본문에 넣은 그림만 읽는다.
+   */
+  jobSave: function (a, folder) {
+    const name = arcName_(a.id);
+    const j = listRecords(open_(folder, 'job'), 'job').filter(function (r) { return r.id === a.id; })[0];
+    if (!j) throw new Error('지원처를 찾지 못했습니다');
+    const u = jobUrls_(j.link);
+    if (!u) throw new Error('게임잡·사람인·잡코리아 공고 주소가 있어야 보관할 수 있습니다');
+    const body = webText_(u.body);
+    if (!body || body.replace(/<[^>]+>/g, '').trim().length < 20) throw new Error('공고 본문을 읽지 못했습니다. 이미 내려간 공고일 수 있습니다');
+    const imgs = {};
+    jobImages(body, 30).forEach(function (src) {
+      try {
+        // 게임잡 그림 주소에는 역슬래시가 그대로 들어 있다(FN=\\Tong_…). 그대로는 주소로 받지 않아 %5C로 바꿔 받는다
+        const r = UrlFetchApp.fetch(src.replace(/\\/g, '%5C'), { muteHttpExceptions: true });
+        if (r.getResponseCode() !== 200) return;
+        const bytes = r.getBlob().getBytes(), type = imgType_(bytes);
+        if (type && bytes.length <= 8 * 1024 * 1024) imgs[src] = 'data:' + type + ';base64,' + Utilities.base64Encode(bytes);
+      } catch (err) { /* 못 받은 그림은 원래 주소로 남긴다 */ }
+    });
+    const at = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+    const html = jobArchiveHtml({ n: j.n, role: j.role, link: u.link, at: at }, body, imgs), dir = arcFolder_(folder, true), f = findFile_(dir, name);
+    if (f) f.setContent(html); else dir.createFile(name, html, 'text/html');
+    ACTIONS.update({ kind: 'job', id: a.id, fields: { arc: at } }, folder);
+    return { at: at, imgs: Object.keys(imgs).length };
+  },
+
+  /** 보관한 공고 한 파일. 「공고 보관」 폴더의 지원처 번호.html만 읽는다. */
+  jobArc: function (a, folder) {
+    const name = arcName_(a.id), dir = arcFolder_(folder, false), f = dir && findFile_(dir, name);
+    if (!f) throw new Error('보관한 공고가 없습니다');
+    return { html: f.getBlob().getDataAsString('UTF-8') };
   },
 
   /** 그 해의 총 연차와 특별휴가 일수를 정한다. 그 해 줄이 있으면 고치고 없으면 만든다. */
