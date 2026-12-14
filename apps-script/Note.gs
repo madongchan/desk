@@ -31,8 +31,10 @@ const KINDS = {
   pay: { file: '급여.md', check: false, title: 'm', num: ['g', 'ded', 'net'],
     keys: { d: '지급일', g: '지급총액', ded: '공제총액', net: '실수령액', note: '비고' } },
   // 커리어: 지원처와 지원 서류. list: 번호 목록으로 드는 항목(쉼표로 이어 한 줄에 적는다)
-  job: { file: '지원처.md', check: false, title: 'n',
+  job: { file: '지원처.md', check: false, title: 'n', num: ['sal'],
     keys: { role: '직무', st: '단계', d: '마감', ap: '지원일', link: '링크', memo: '메모', chk: '진행 체크', post: '공고 내용',
+      // 어디에 무엇으로 냈나: 지원 경로, 지원서를 다시 여는 주소, 낸 서류(쉼표로 이은 이름), 희망 연봉(만원)
+      via: '지원 경로', apl: '지원서 주소', sent: '낸 서류', sal: '희망 연봉',
       // 제출에 넣을 ⭐ 경험과 경험마다 판단 근거 한 줄. 화면이 JSON 한 줄로 적는다
       ev: '제출 경험' } },
   doc: { file: '지원 서류.md', check: false, num: ['lim', 'o'], list: ['job'],
