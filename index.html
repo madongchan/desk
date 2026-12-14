@@ -1813,7 +1813,7 @@ function jobsCard(){
       js.filter(j=>(j.st||"관심")===st).sort((a,b)=>(a.d||"9")<(b.d||"9")?-1:1).map(j=>{const n=j.d?diff(dOf(j.d),TODAY()):null;
         const el=h("button",{class:"kc",draggable:"true",onclick:()=>openSheet("jobs",j.id)},h("b",null,j.n||"(이름 없음)"),h("span",null,[j.role,j.ap?"지원 "+dOf(j.ap).slice(5).replace("-","/"):j.d?(n<0?`마감 지남`:n===0?"오늘 마감":`D-${n}`):null,j.st==="서류 준비"?`서류 ${docsOf(j.id).filter(docDone).length}/${docsOf(j.id).length}`:null].filter(Boolean).join(" · ")||"—"));
         el.addEventListener("dragstart",e=>e.dataTransfer.setData("text/job",j.id));return el})),
-    id=>{const j=byId(S.data.jobs,id);if(j&&j.st!==st){mutate({a:"update",x:{kind:"job",id,fields:stageFields(j,st)}},`「${st}」 단계로 옮겼습니다`);arcAuto(j,st)}},"text/job");
+    id=>{const j=byId(S.data.jobs,id);if(j&&j.st!==st){mutate({a:"update",x:{kind:"job",id,fields:stageFields(j,st)}},`「${st}」 단계로 옮겼습니다`)}},"text/job");
   return card("지원 현황",{icon:"star",count:`진행 ${js.filter(j=>!["합격","불합격","보류"].includes(j.st)).length}곳`,right:h("span",{class:"faint",style:"font-size:11.5px"},"카드를 끌어 단계 이동")},
     // desk: 게임잡·사람인·잡코리아 공고 주소를 붙여 넣으면 그 한 장을 읽어 지원처로 넣는다(회사, 직무, 마감, 공고 내용. 그림 공고는 그림에서 글자를 읽는다)
     h("div",{class:"row"},draftIn("j-u",{placeholder:"공고 주소 붙여 넣기 (게임잡·사람인·잡코리아)",class:"in grow","aria-label":"공고 주소",onkeydown:e=>{if(e.key==="Enter")jobFromUrl()}}),
@@ -1888,6 +1888,12 @@ addEventListener("message",e=>{const n=e.data&&e.data.deskPortfolioHeight;if(typ
   for(const name of PFD_NAMES){const w=PFD.wrap[name],f=w&&w.firstChild;
     if(f&&e.source===f.contentWindow){PFD.h[name]=Math.min(Math.ceil(n),60000);f.style.height=PFD.h[name]+"px";const sl=$("#pfslot");if(sl&&PFD.cur===name)sl.style.minHeight=""}}});
 // 다시 그리기 전: 화면에 붙어 있던 서류 창을 숨김 칸으로 옮겨 둔다 / 다시 그린 뒤: 고른 서류 창을 자리에 옮겨 놓는다
+// 다시 그려도 새로 만들지 않을 칸(공고 창 등). 자리 표시(data-keep)만 그리고, 그린 뒤 같은 칸을 그 자리로 옮긴다
+const KEEP=new Map();
+const keepSlot=(key,make)=>{if(!KEEP.has(key))KEEP.set(key,make());return h("div",{"data-keep":key})};
+const keepDrop=key=>{const n=KEEP.get(key);if(n)n.remove();KEEP.delete(key)};
+function keepRescue(){KEEP.forEach(n=>{if(n.isConnected&&n.parentNode!==pfdHold)pfdMove(pfdHold,n)})}
+function keepPlace(){document.querySelectorAll("[data-keep]").forEach(sl=>{const n=KEEP.get(sl.dataset.keep);if(n)pfdMove(sl,n)})}
 function pfdRescue(){PFD_NAMES.forEach(n=>{const w=PFD.wrap[n];if(w&&w.isConnected&&w.parentNode!==pfdHold)pfdMove(pfdHold,w)})}
 function pfdPlace(){const sl=$("#pfslot"),w=sl&&pfdWrap(PFD.cur);if(w)pfdMove(sl,w)}
 function pfDocCard(){
@@ -1913,37 +1919,36 @@ function viewPf(){
 
 
 /* ═════════ 커리어: 공고 메일 → 지원처 → 체크리스트 → 지원 ═════════ */
-/* 공고 보관: 지원한 공고의 본문(글과 그림)을 서버가 「공고 보관」 폴더에 한 파일로 남긴다. 공고 주소가 사라져도 낸 공고를 다시 본다.
-   지원 완료로 옮기면 저절로 보관하고, 시트에서 지금 보관하거나 다시 보관할 수 있다. 본 파일은 메모리에만 둔다 */
-const ARC={html:{},busy:{},err:{},open:{}};
+/* 공고 보관: 지원처의 공고 본문(글과 그림)을 서버가 「공고 보관」 폴더에 한 파일로 남긴다. 공고 주소가 사라져도 낸 공고를 다시 본다.
+   게임잡·사람인·잡코리아 공고 링크가 있고 아직 보관하지 않은 지원처는 화면을 열면 뒤에서 저절로 보관한다(버튼 없음).
+   시트 맨 아래 「공고 원문」을 펼치면 받아 온다. 받은 파일은 메모리에만 둔다 */
+const ARC={html:{},busy:{},err:{},open:{},tried:{}};
 const arcOk=j=>/^https?:\/\/(www\.)?(gamejob|saramin|jobkorea)\.co\.kr\//i.test(j.link||"");
 async function arcSave(j){
-  if(ARC.busy[j.id])return;ARC.busy[j.id]=1;delete ARC.err[j.id];render();
-  try{const r=await api("jobSave",{id:j.id});const x=byId(S.data.jobs,j.id);if(x)x.arc=r.at;delete ARC.html[j.id];toast(`「${j.n}」 공고를 보관했습니다${r.imgs?` · 그림 ${r.imgs}장`:""}`)}
-  catch(e){ARC.err[j.id]=e.message;toast("공고를 보관하지 못했습니다: "+e.message,"bad")}
+  ARC.busy[j.id]=1;delete ARC.err[j.id];
+  try{const r=await api("jobSave",{id:j.id});const x=byId(S.data.jobs,j.id);if(x)x.arc=r.at;delete ARC.html[j.id];keepDrop("arc:"+j.id)}
+  catch(e){ARC.err[j.id]=e.message}
   finally{delete ARC.busy[j.id];render()}
 }
-const arcAuto=(j,st)=>{if(st==="지원 완료"&&!j.arc&&arcOk(j))arcSave(j)};
+// 서버 번호(6글자)를 받은 지원처만, 한 번만 시도한다(실패하면 다음에 화면을 새로 열 때 다시)
+function arcAutoAll(){(S.data.jobs||[]).forEach(j=>{if(!j.arc&&arcOk(j)&&/^[a-z0-9]{6}$/.test(j.id)&&!ARC.tried[j.id]){ARC.tried[j.id]=1;arcSave(j)}})}
 async function arcLoad(j){
   if(ARC.html[j.id]||ARC.busy[j.id])return;ARC.busy[j.id]=1;delete ARC.err[j.id];
   try{ARC.html[j.id]=(await api("jobArc",{id:j.id})).html}catch(e){ARC.err[j.id]=e.message}finally{delete ARC.busy[j.id];render()}
 }
-function arcField(j){
-  const open=!!ARC.open[j.id],html=ARC.html[j.id],busy=!!ARC.busy[j.id],err=ARC.err[j.id];
-  if(j.arc&&open)arcLoad(j);
+function arcFold(j){
+  const html=ARC.html[j.id],busy=!!ARC.busy[j.id],err=ARC.err[j.id],post=j.post&&String(j.post).trim();
+  if(!j.arc&&!busy&&!err&&!post)return null;
+  if(j.arc&&ARC.open[j.id])arcLoad(j);
   const tab=()=>{const u=URL.createObjectURL(new Blob([html],{type:"text/html"}));window.open(u,"_blank","noopener");setTimeout(()=>URL.revokeObjectURL(u),60000)};
-  return h("div",{class:"field"},h("label",null,"보관한 공고"),
-    j.arc?h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},
-        h("button",{class:"btn sm","aria-expanded":String(open),onclick:()=>{ARC.open[j.id]=!open;render()}},open?"접기":"공고 보기"),
-        html?h("button",{class:"btn ghost sm",onclick:tab},"새 탭",ic("ext")):null,
-        arcOk(j)?h("button",{class:"btn ghost sm",disabled:busy,onclick:()=>arcSave(j)},busy?"보관하는 중…":"다시 보관"):null,
-        h("span",{class:"faint",style:"font-size:12px"},dOf(j.arc)+" 보관"))
-      :arcOk(j)?h("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},h("button",{class:"btn sm",disabled:busy,onclick:()=>arcSave(j)},busy?"보관하는 중…":"지금 보관하기"),
-        h("span",{class:"faint",style:"font-size:12px"},"지원 완료로 옮기면 저절로 보관합니다"))
-      :h("div",{class:"faint",style:"font-size:12px"},"게임잡·사람인·잡코리아 공고 링크가 있으면 본문과 그림을 보관할 수 있습니다"),
-    err?h("div",{class:"banner"},err):null,
-    j.arc&&open?(html?h("iframe",{class:"arcdoc",title:"보관한 공고",sandbox:"allow-popups allow-popups-to-escape-sandbox",srcdoc:html})
-      :h("div",{class:"faint",style:"font-size:12px"},busy?"받아 오는 중…":"")):null);
+  const note=s=>h("div",{class:"faint",style:"font-size:12px;margin-top:8px"},s);
+  return h("details",{class:"field",open:!!ARC.open[j.id],ontoggle:e=>{const o=e.currentTarget.open;if(o!==!!ARC.open[j.id]){ARC.open[j.id]=o;render()}}},
+    h("summary",{style:"cursor:pointer;font-size:12.5px;color:var(--fg2)"},"공고 원문",j.arc?h("span",{class:"faint"},` · ${dOf(j.arc)} 보관`):busy?h("span",{class:"faint"}," · 보관하는 중"):null),
+    j.arc?(html?[keepSlot("arc:"+j.id,()=>h("iframe",{class:"arcdoc",title:"공고 원문",sandbox:"allow-popups allow-popups-to-escape-sandbox",srcdoc:html})),
+        h("button",{class:"btn ghost sm",style:"margin-top:6px",onclick:tab},"새 탭에서 크게 보기",ic("ext"))]
+      :note(err?"공고를 받아 오지 못했습니다 · "+err:"받아 오는 중…"))
+    :[busy?note("공고 본문과 그림을 보관하는 중…"):err?note("보관하지 못했습니다 · "+err):null,
+      post?h("p",{style:"white-space:pre-wrap;font-size:12.5px;line-height:1.7;margin:8px 0 0;overflow-wrap:anywhere;color:var(--fg2)"},post):null]);
 }
 // 지원처 시트에서 고르는 값
 const JOB_VIA=["게임잡","사람인","잡코리아","원티드","회사 홈페이지","기타"],JOB_SENT=["이력서","경력기술서","포트폴리오","소스코드"];
@@ -1999,20 +2004,18 @@ function jobSheet(){
   return h("aside",{class:"sheet","data-k":"sheet","aria-label":"지원처 자세히"},
     h("header",null,h("b",null,"커리어"),j.u?h("a",{class:"btn ghost sm",href:j.u,target:"_blank",rel:"noopener"},"옵시디언에서 열기",ic("ext")):null,h("button",{class:"icon-btn","aria-label":"닫기",onclick:closeSheet},ic("x"))),
     h("div",{class:"bd"},h("textarea",{class:"title",id:"js-n",rows:"1",value:j.n||"",onchange:e=>up({n:e.target.value},"저장했습니다")}),
-      h("div",{class:"field"},h("label",null,"단계"),h("div",{class:"chips"},STAGES.map(s=>h("button",{class:"chip","aria-pressed":String(j.st===s),onclick:()=>{up(stageFields(j,s));arcAuto(j,s)}},h("i",{style:`display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:${SCOL[s]}`}),s)))),
+      h("div",{class:"field"},h("label",null,"단계"),h("div",{class:"chips"},STAGES.map(s=>h("button",{class:"chip","aria-pressed":String(j.st===s),onclick:()=>up(stageFields(j,s))},h("i",{style:`display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:${SCOL[s]}`}),s)))),
       fld("직무","js-r","role"),
       h("div",{class:"field"},h("label",null,"지원 경로"),h("div",{class:"chips"},JOB_VIA.map(v=>h("button",{class:"chip","aria-pressed":String(j.via===v),onclick:()=>up({via:j.via===v?null:v})},v)))),
       h("div",{class:"row",style:"gap:10px"},h("div",{class:"grow"},fld("지원일","js-a","ap",{type:"date"})),h("div",{class:"grow"},fld("마감","js-d","d",{type:"date"}))),
       linkFld("공고 링크","js-l","link","공고 열기"),linkFld("지원서 주소","js-w","apl","지원서 열기","지원서를 다시 보거나 고치는 페이지 (마이페이지 등)"),
-      arcField(j),
       h("div",{class:"field"},h("label",null,"낸 서류"),h("div",{class:"chips"},JOB_SENT.map(v=>{const on=sent.includes(v);return h("button",{class:"chip","aria-pressed":String(on),onclick:()=>up({sent:JOB_SENT.filter(x=>x===v?!on:sent.includes(x)).join(",")||null})},v)}))),
       fld("희망 연봉 (만원)","js-s","sal",{type:"number",min:"0",step:"100",placeholder:"예: 4200"}),
       fld("메모","js-m","memo",{rows:"4",placeholder:"지원 계정, 전형 일정, 면접 질문 등"}),
       // 지원 뒤에도 낸 서류(자소서 문항 등)를 다시 보고 복사할 수 있게 지원처 시트에 보인다
       docsOf(j.id).length?h("div",{class:"field"},h("label",null,`낸 문서 ${docsOf(j.id).length}개`),...docsOf(j.id).map(docRow)):null,
-      // 주소로 넣은 공고는 읽어 둔 내용을 남긴다. 공고가 내려가도 면접 전에 다시 본다
-      j.post&&String(j.post).trim()?h("details",{class:"field"},h("summary",{style:"cursor:pointer;font-size:12.5px;color:var(--fg2)"},"저장한 공고 내용"),
-        h("p",{style:"white-space:pre-wrap;font-size:12.5px;line-height:1.7;margin:8px 0 0;overflow-wrap:anywhere;color:var(--fg2)"},j.post)):null),
+      // 공고 원문: 보관한 공고 본문(글과 그림). 보관 전에는 주소로 읽어 둔 글을 보인다
+      arcFold(j)),
     h("footer",null,h("span",{style:"flex:1"}),h("button",{class:"btn bad",onclick:e=>{const b=e.currentTarget;if(b.dataset.arm){trash("job",j.id,"jobs");S.sel=null}else{b.dataset.arm="1";b.textContent="한 번 더 누르면 삭제"}}},"휴지통으로")));
 }
 
@@ -2491,7 +2494,11 @@ function motionPlay(snap){
   });
 }
 function render(){
-  pfdRescue();
+  // 다시 그려도 보던 자리를 지킨다: 오른쪽 창의 스크롤(같은 건을 보고 있을 때)과 펼쳐 둔 접기 칸.
+  // 창을 빼기 전에 읽는다(먼저 빼면 창 높이가 줄어 스크롤이 깎인다)
+  const sbd=document.querySelector(".sheet .bd"),selKey=S.sel?S.sel.kind+":"+S.sel.id:"",sheetKey=sbd?sbd.closest(".sheet").dataset.sel:"",sheetTop=sbd?sbd.scrollTop:0;
+  const openDet=new Set([...document.querySelectorAll("#page details[open]>summary,#layer details[open]>summary")].map(s=>s.textContent));
+  pfdRescue();keepRescue();
   const ae=document.activeElement,aeId=ae&&ae.id,selS=ae&&ae.selectionStart,selE=ae&&ae.selectionEnd;
   // desk: 쓰고 있던 글칸의 값. 다시 그린 같은 칸에 돌려 넣는다(안 그러면 저장 전의 옛 값으로 되돌아간다)
   // 초안에 담는 칸(__in)은 다시 그릴 때 초안에서 값을 받으므로 건드리지 않는다(저장하며 일부러 비운 값을 되살리지 않게)
@@ -2531,10 +2538,14 @@ function render(){
   let content;try{content=(views[S.view]||viewToday)()}catch(e){console.error(e);content=h("div",{class:"banner"},"이 화면을 그리는 중 문제가 생겼습니다: "+e.message)}
   fill($("#page"),...[connBanner(),...[].concat(content)].filter(Boolean));
   if(S.view==="pf")pfdPlace();
-  if(S.data)pfdPrefetch();
+  if(S.data){pfdPrefetch();arcAutoAll()}
   if(S.help&&S.help.v!==S.view)S.help=null;
   if(!S.help&&HELP[S.view]&&!HELP_SEEN.has(S.view)){S.help={v:S.view,i:0};HELP_SEEN.add(S.view);ls.set("desk:helpSeen",[...HELP_SEEN])}
-  fill(layer,...[withGrip(sheetView()),dayModal(),paletteView(),quickModal(),diagView(),helpView()].filter(Boolean));
+  const sh=withGrip(sheetView());if(sh)sh.dataset.sel=selKey;
+  fill(layer,...[sh,dayModal(),paletteView(),quickModal(),diagView(),helpView()].filter(Boolean));
+  keepPlace();
+  if(openDet.size)document.querySelectorAll("#page details,#layer details").forEach(d=>{const s=d.querySelector(":scope>summary");if(s&&openDet.has(s.textContent))d.open=true});
+  const nbd=document.querySelector(".sheet .bd");if(nbd&&sheetKey&&sheetKey===selKey)nbd.scrollTop=sheetTop;
   renderSync();restore();motionPlay(snap);
   function restore(){if(!aeId)return;const el=document.getElementById(aeId);if(!el)return;
     if(aeVal!=null&&el.tagName===ae.tagName&&el.value!==aeVal)el.value=aeVal;
