@@ -69,6 +69,14 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .nav button .c{margin-left:auto;font-size:12px;color:var(--fg3)}
 .nav .navlink{text-decoration:none;color:var(--fg2);font-size:13px}
 .nav .dot{width:8px;height:8px;border-radius:50%;flex:none;margin:0 4px}
+.nav button[draggable]{cursor:grab}
+.nav button.drop-b{box-shadow:inset 0 2px 0 var(--blue)}
+.nav button.drop-a{box-shadow:inset 0 -2px 0 var(--blue)}
+.nav .tabhide{display:none;margin-top:8px;padding:2px 4px 4px;border:1px dashed var(--line);border-radius:8px}
+.nav .tabhide.has,.nav.dragging .tabhide{display:grid;gap:1px}
+.nav .tabhide h6{margin:6px 6px 2px}
+.nav .tabhide button{opacity:.55}
+.nav .tabhide.over{border-color:var(--blue);background:rgba(91,122,153,.12)}
 .side-foot{padding:8px 10px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border-top:.5px solid var(--line)}
 .sync{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--fg3);padding:0 6px}
 .sync button{border:0;background:transparent;color:var(--fg2);padding:4px;border-radius:6px;display:grid}
@@ -744,6 +752,32 @@ const S={
 // desk: 원본의 브리핑, 오피스 메뉴와 고정 프로젝트는 뺐다
 const VIEWS=[["today","대시보드","today"],["work","업무","work"],["life","일상","life"],["att","근태","att"],["job","커리어","star"],["pf","포트폴리오","star"],["lib","작업","lib"],["pics","그림","pic"],["docs","문서","news"]];
 const PVIEWS=[];
+// desk: 사이드바 탭 순서와 숨김(이 기기에만 저장). 탭을 끌어 순서를 바꾸고, 「숨긴 탭」 칸으로 끌어 놓으면 숨긴다
+function tabCfg(){
+  const c=ls.get("desk:tabs",null)||{},ks=VIEWS.map(v=>v[0]),o=Array.isArray(c.order)?c.order.filter(k=>ks.includes(k)):[];
+  return {order:[...o,...ks.filter(k=>!o.includes(k))],hidden:Array.isArray(c.hidden)?c.hidden.filter(k=>ks.includes(k)):[]};
+}
+const vOf=k=>VIEWS.find(v=>v[0]===k);
+const shownViews=()=>{const c=tabCfg();return c.order.filter(k=>!c.hidden.includes(k)).map(vOf)};
+const hiddenViews=()=>{const c=tabCfg();return c.order.filter(k=>c.hidden.includes(k)).map(vOf)};
+// k를 ref 앞(after면 뒤)으로 옮긴다. ref가 없으면 맨 뒤. hide면 숨긴 탭으로
+function tabMove(k,ref,after,hide){
+  const c=tabCfg();c.order=c.order.filter(x=>x!==k);
+  let i=ref?c.order.indexOf(ref):-1;i=i<0?c.order.length:i+(after?1:0);c.order.splice(i,0,k);
+  c.hidden=c.hidden.filter(x=>x!==k);if(hide)c.hidden.push(k);
+  if(!c.order.some(x=>!c.hidden.includes(x))){toast("탭을 하나는 남겨야 합니다","bad");return}
+  ls.set("desk:tabs",c);render();
+}
+// 끌기 중에는 다시 그리지 않는다(끌던 칸이 사라진다). 놓을 자리 표시는 칸의 class만 바꾼다
+function tabDnD(k,hidden){
+  const clear=()=>document.querySelectorAll(".nav .drop-b,.nav .drop-a,.nav .tabhide.over").forEach(x=>x.classList.remove("drop-b","drop-a","over"));
+  const after=(e,el)=>e.clientY>el.getBoundingClientRect().top+el.offsetHeight/2;
+  return {draggable:"true",
+    ondragstart:e=>{e.dataTransfer.setData("text/plain",k);e.dataTransfer.effectAllowed="move";$("#nav").classList.add("dragging")},
+    ondragend:()=>{clear();$("#nav").classList.remove("dragging")},
+    ondragover:e=>{if(hidden)return;e.preventDefault();e.stopPropagation();clear();e.currentTarget.classList.add(after(e,e.currentTarget)?"drop-a":"drop-b")},
+    ondrop:e=>{if(hidden)return;e.preventDefault();e.stopPropagation();const from=e.dataTransfer.getData("text/plain");clear();if(from&&from!==k)tabMove(from,k,after(e,e.currentTarget),false)}};
+}
 
 /* ═════════ 서버 ═════════ */
 async function api(action,args){
@@ -1327,8 +1361,7 @@ const HELP={
     {t:"공고 분석",x:"지원처 시트에 공고 원문을 「주요 업무」 「자격 요건」 「우대 사항」 제목째 붙여 넣는다.\n\n요건마다 맞는 ⭐ 경험이 짝지어진다.\n근거가 없는 역량에는 해 볼 작은 실험이 나온다. 「할 일로」를 누르면 업무에 들어간다.\n\n제출에 넣을 경험을 체크하고, 경험마다 '무엇으로 판단할 수 있나'에 한 줄로 답한다.",sel:"#pa",go:()=>{const j=(S.data.jobs||[])[0];if(j)S.sel={kind:"jobs",id:j.id}}},
     {t:"서류 준비",x:"「서류 준비」 단계인 지원처마다 이력서 · 경력기술서 · 자기소개서 · 포트폴리오를 만든다.\n\n누르면 펼쳐져서 바로 고친다. 칸을 벗어나면 옵시디언에 저장된다.\n\n도우미에게 「공고 분석해줘」라고 하면 고른 경험으로 회사별 제출본을 써 둔다.",card:"서류 준비"}],
   pf:[
-    {t:"⭐ 경험",x:"지원할 때 근거로 쓸 경험을 모으는 곳이다.\n\n경험마다 세 칸을 적는다.\n문제: 무슨 문제가 있었나\n판단·실행: 무엇을 판단하고 했나\n결과·검증: 결과를 어떻게 확인했나\n\n제목 옆 1/3은 찬 칸 수다.",card:"⭐ 경험"},
-    {t:"근거 채우기",x:"할 일이 남은 곳만 모았다.\n\n위: 칸이 비어 있는 ⭐ 경험. 「채우기」를 누르면 자세히 창이 열린다.\n아래: ⭐ 후보. 완료한 중요한 업무에 결과를 한 줄 적고, 쓸 만하면 ⭐을 누른다.\n\n확인된 숫자만 적는다.",card:"근거 채우기"},
+    {t:"제출 서류",x:"지금 회사에 내는 이력서와 포트폴리오를 그대로 보는 곳이다.\n\n오른쪽 「이력서」 「포트폴리오」를 누르면 열리고, 한 번 더 누르면 닫힌다.\nportfolio 저장소에서 새로 뽑으면 여기도 바뀐다.\n\n연락처가 들어 있어 이 기기에는 저장하지 않는다.",card:"제출 서류"},
     {t:"프로젝트 기간",x:"프로젝트마다 언제부터 언제까지 일했는지 보여 준다.\n경력기술서에 기간을 적을 때 쓴다.\n\n막대에 마우스를 올리면 날짜와 건수가 보인다.",card:"프로젝트 기간"}],
   lib:[
     {t:"작업",x:"옵시디언에 쓴 작업 노트를 프로젝트별로 읽는 화면이다. 여기서는 고치지 않는다.\n\n위 단추로 프로젝트를 고르고, 시스템·카테고리·정렬로 좁힌다.\n\n「기록에 드러난 단계」에서 문제 · 원인 · 판단 · 해결 · 검증 막대를 누르면 그 단계가 적힌 노트만 남는다.\n\n노트를 누르면 다이어그램·캡처와 함께 본다.",noShot:true}],
@@ -1841,43 +1874,18 @@ function pfDocCard(){
     try{const html=(await api("doc",{name})).html;Object.assign(P,{name,html,h:0})}catch(e){toast(name+"를 불러오지 못했습니다 · "+e.message,"bad")}
     P.busy=null;render()};
   const btn=name=>h("button",{class:"btn sm"+(P.name===name?" pri":""),onclick:()=>show(name)},P.busy===name?"불러오는 중…":P.name===name?name+" 닫기":name);
-  return card("지원 서류",{icon:"star",right:h("div",{style:"display:flex;gap:6px"},btn("이력서"),btn("포트폴리오"))},
+  return card("제출 서류",{icon:"star",right:h("div",{style:"display:flex;gap:6px"},btn("이력서"),btn("포트폴리오"))},
     P.html?h("iframe",{id:"pfdoc",sandbox:"allow-scripts",srcdoc:P.html,title:P.name,style:"display:block;width:100%;height:"+(P.h?P.h+"px":"70vh")+";border:0;border-radius:8px"})
-      :h("div",{class:"empty"},"지원할 때 내는 이력서와 포트폴리오입니다. 연락처가 들어 있어 누를 때만 서버에서 받아 오고 이 기기에는 저장하지 않습니다."));
+      :h("div",{class:"empty"},"오른쪽 단추로 지금 내는 이력서와 포트폴리오를 엽니다. 연락처가 들어 있어 누를 때만 서버에서 받아 오고 이 기기에는 저장하지 않습니다."));
 }
-// ⭐ 경험의 근거 세 칸. 결과·검증은 원래 있던 성과(out) 칸을 그대로 쓴다
-const EVID=[["prob","문제"],["act","판단·실행"],["out","결과·검증"]];
-const evMiss=t=>EVID.filter(([k])=>!String(t[k]||"").trim());
-// desk: 포트폴리오 = 지원할 때 근거로 쓸 경험을 쌓는 곳. ⭐ 경험 → 근거 채우기 → 프로젝트 기간
+// desk: 포트폴리오 = 내는 서류(이력서·포트폴리오)를 바로 보고, 경력기술서에 쓸 프로젝트 기간을 확인하는 곳
 function viewPf(){
   pfLoad();
-  const D=S.data,st=pfStats(pfItems()),active=new Set(D.tasks.filter(t=>!isDone(t)).flatMap(t=>pcs(t.p)));
-  const meta=t=>h("div",{class:"meta"},t.d?h("span",null,fmtMD(dOf(t.d))):null,ptag(t.p));
-  const star=t=>updTask(t.id,{star:true},"⭐ 경험에 넣었습니다");
-  const stars=D.tasks.filter(t=>t.star).sort((a,b)=>(b.d||"")>(a.d||"")?1:-1);
-  const starC=card("⭐ 경험",{icon:"star",count:stars.length+"건 · 문제 → 판단·실행 → 결과·검증"},stars.length?h("div",{class:"grid g2",style:"gap:8px"},stars.map(t=>{const miss=evMiss(t);
-      return h("button",{class:"pf",onclick:()=>openSheet("tasks",t.id)},h("b",null,t.t,miss.length?h("span",{class:"pill orange",style:"margin-left:6px"},`${3-miss.length}/3`):null),
-        h("dl",{class:"ev3"},EVID.map(([k,n])=>[h("dt",null,n),h("dd",{class:t[k]?"":"faint"},t[k]||"비어 있음")])),
-        h("span",{class:"meta"},[t.d?fmtMD(dOf(t.d)):null,t.p,t.y].filter(Boolean).join(" · ")))}))
-    :h("div",{class:"empty"},"지원할 때 근거로 쓸 업무를 모으는 곳입니다. 아래 「근거 채우기」에서 ⭐을 누르면 여기에 들어옵니다."));
-  // 근거 채우기: ⭐인데 세 칸이 덜 찬 것 먼저, 그다음 ⭐ 후보(완료한 중요 업무, 성과가 적힌 업무)
-  const gaps=stars.filter(t=>evMiss(t).length);
-  const rank=t=>(t.r==="상"?0:t.out?1:t.r==="중"?2:3);
-  const cand=D.tasks.filter(t=>!t.star&&isDone(t)&&t.p&&t.p!=="일상").sort((a,b)=>rank(a)-rank(b)||(b.d||"").localeCompare(a.d||"")).slice(0,6);
-  const outSave=t=>{const id="pf-o-"+t.id,v=(S.drafts[id]||"").trim();if(!v)return;S.drafts[id]="";updTask(t.id,{out:v},"결과를 기록했습니다")};
-  const fillC=card("근거 채우기",{count:`빈 칸 있는 ⭐ ${gaps.length}건`,cls:gaps.length?"attn":""},
-    h("div",{class:"faint",style:"font-size:12.5px;line-height:1.7"},"⭐ 경험마다 ",h("b",null,"무슨 문제였나 → 무엇을 판단하고 했나 → 결과를 어떻게 확인했나"),"를 적습니다. 확인된 숫자만 적습니다."),
-    gaps.length?h("div",{class:"list"},gaps.map(t=>h("div",{class:"task",style:"grid-template-columns:minmax(0,1fr) auto;gap:10px"},
-      h("div",{class:"body",onclick:()=>openSheet("tasks",t.id)},h("span",{class:"tt"},t.t),h("div",{class:"meta"},h("span",null,"빈 칸: "+evMiss(t).map(x=>x[1]).join(", ")))),
-      h("button",{class:"btn sm pri",onclick:()=>openSheet("tasks",t.id)},"채우기")))):h("div",{class:"empty"},stars.length?"⭐ 경험의 세 칸이 모두 찼습니다":"아직 ⭐ 경험이 없습니다"),
-    cand.length?h("div",null,h("div",{class:"sec-t"},"⭐ 후보 · 완료한 업무"),h("div",{class:"list"},cand.map(t=>h("div",{class:"task",style:"grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:10px"},
-      h("div",{class:"body",onclick:()=>openSheet("tasks",t.id)},h("span",{class:"tt"},t.t),meta(t)),
-      t.out?h("span",{style:"font-size:13px;color:var(--fg2)"},t.out):draftIn("pf-o-"+t.id,{placeholder:"결과 한 줄","aria-label":t.t+" 결과",onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)outSave(t)}}),
-      h("div",{class:"row",style:"gap:5px"},t.out?null:h("button",{class:"btn sm",onclick:()=>outSave(t)},"저장"),h("button",{class:"btn sm ghost",title:"⭐ 경험에 넣기","aria-label":"⭐ 경험에 넣기",onclick:()=>star(t)},"⭐")))))):null);
+  const st=pfStats(pfItems()),active=new Set(S.data.tasks.filter(t=>!isDone(t)).flatMap(t=>pcs(t.p)));
   const liveN=[...active].filter(p=>st.byP[p]).length;
   const ganttC=card("프로젝트 기간",{count:st.n?`진행 중 ${liveN} · 완료 ${Object.keys(st.byP).length-liveN} · 경력기술서에 쓰는 기간`:"",right:h("button",{class:"btn ghost sm","aria-label":"다시 불러오기",onclick:()=>pfLoad(true)},ic("refresh"))},
     st.n?gantt(st,active):h("div",{class:"empty"},PF.loading?"전체 기록을 불러오는 중…":PF.err?"전체 기록을 불러오지 못했습니다 · "+PF.err:"완료한 업무가 쌓이면 프로젝트별 기간이 보입니다"));
-  return [starC,fillC,ganttC];
+  return [pfDocCard(),ganttC];
 }
 
 
@@ -2038,7 +2046,7 @@ function viewJob(){
       h("div",{class:"body",onclick:()=>jmOpen(m)},h("span",{class:"tt"},m.subj),h("div",{class:"meta"},h("span",null,fmtMD(dOf(m.at))),h("span",null,m.from))),
       h("button",{class:"btn sm",onclick:()=>{S.drafts["j-n"]=m.subj.replace(/^\[[^\]]*\]\s*/,"").slice(0,40);render();const el=$("#j-n");if(el){el.scrollIntoView({block:"center"});el.focus();el.select()}}},"지원처로")))):(!JM.loading&&!JM.err?h("div",{class:"empty"},"찾은 메일이 없습니다"):null),
     h("div",{class:"row"},draftIn("jm-q",{class:"in grow",placeholder:"기본: 제목에 채용·공고·면접·서류전형·입사지원","aria-label":"메일 검색 조건",onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)save()}}),h("button",{class:"btn ghost sm",onclick:save},"검색 조건 저장")));
-  return [h("div",{class:"kpis",style:"grid-template-columns:repeat(6,minmax(0,1fr))"},flow.map(([n,v,s])=>kpi(n,v,"건",s))),jobsCard(),gjCard(),mailC,docsCard(),pfDocCard()];
+  return [h("div",{class:"kpis",style:"grid-template-columns:repeat(6,minmax(0,1fr))"},flow.map(([n,v,s])=>kpi(n,v,"건",s))),jobsCard(),gjCard(),mailC,docsCard()];
 }
 const gmailUrl=(acct,id)=>`https://mail.google.com/mail/u/?authuser=${encodeURIComponent(acct||"")}#all/${id}`;
 function mailBox(src){return S.data} // desk: 구글 계정이 하나다
@@ -2443,7 +2451,7 @@ function lock(){ls.del("desk:cfg");ls.del("desk:cache");IMGC.clear();imgcSize=0;
 
 /* ═════════ 전체 그리기 ═════════ */
 function navCounts(){if(!S.data)return{};const today=TODAY(),open=S.data.tasks.filter(t=>!isDone(t));
-  return{today:open.filter(t=>t.d&&dOf(t.d)<=today).length,work:open.length,life:(S.data.habits||[]).filter(x=>x.on!==false&&!hDates(x).includes(today)).length||"",pf:S.data.tasks.filter(t=>t.star).length||"",job:(S.data.jobs||[]).filter(j=>!["합격","불합격","보류"].includes(j.st)).length||""}}
+  return{today:open.filter(t=>t.d&&dOf(t.d)<=today).length,work:open.length,life:(S.data.habits||[]).filter(x=>x.on!==false&&!hDates(x).includes(today)).length||"",job:(S.data.jobs||[]).filter(j=>!["합격","불합격","보류"].includes(j.st)).length||""}}
 /* ═════════ desk: 움직임 — 화면을 통째로 다시 그려도 위치가 이어지게 한다(FLIP: 처음과 끝 위치를 재서 그 사이를 움직임으로 메운다) ═════════ */
 const MOTION_OK=()=>!matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EASE="cubic-bezier(.2,.8,.2,1)";
@@ -2486,18 +2494,24 @@ function render(){
   // desk: 뺀 화면(일상, 도구 등)으로 가는 버튼이 원본 곳곳에 남아 있다. 어디서 오든 남긴 화면으로 돌린다
   if(!VIEWS.some(v=>v[0]===S.view))S.view="today";
   if(S.view!=="att"&&S.pay.open)S.pay={open:false,rows:null,busy:false};
-  if(S.view!=="job"&&S.pfdoc.html)S.pfdoc=PFDOC0(); // desk: 커리어 화면을 떠나면 받아 둔 지원 서류를 버린다
+  if(S.view!=="pf"&&S.pfdoc.html)S.pfdoc=PFDOC0(); // desk: 포트폴리오 화면을 떠나면 받아 둔 제출 서류를 버린다
   // desk: 작업·그림 화면을 떠나면 고르던 조건만 버린다. 목록과 받아 둔 노트 글은 메모리에 남겨 다시 올 때 바로 보인다(기기에는 저장하지 않는다)
   if(S.view!=="lib"&&S.view!=="pics"&&(S.lib.err||S.lib.open||S.lib.pic||S.lib.q||S.lib.pq))S.lib=Object.assign(libNew(),{idx:S.lib.idx,got:S.lib.got,text:S.lib.text});
   // 다시 그리면 화면에서 사라진 칸을 그만 지켜보고, 아직 보내지 않은 그림 요청은 뺀다(새 칸이 보이면 다시 청한다)
   if(imgObs){imgObs.disconnect();imgQ.splice(0).forEach(p=>imgWait.delete(p))}
   $("#app").hidden=false;syncProjects();
   const cnt=navCounts();
-  fill($("#nav"),VIEWS.map(([k,n,icn],i)=>h("button",{"aria-current":S.view===k?"page":null,onclick:()=>{S.view=k;ls.set("desk:view",k);S.sel=null;render();$("#scroll").scrollTop=0},title:`${n} (${i+1})`},ic(icn),n,cnt[k]?h("span",{class:"c"},cnt[k]):null)),
+  const go=k=>{S.view=k;ls.set("desk:view",k);S.sel=null;render();$("#scroll").scrollTop=0},hid=hiddenViews();
+  const hideOver=e=>{e.preventDefault();e.currentTarget.classList.add("over")};
+  fill($("#nav"),shownViews().map(([k,n,icn],i)=>h("button",Object.assign({"aria-current":S.view===k?"page":null,onclick:()=>go(k),title:`${n} (${i+1}) · 끌어서 순서 바꾸기`},tabDnD(k)),ic(icn),n,cnt[k]?h("span",{class:"c"},cnt[k]):null)),
+    h("div",{class:"tabhide"+(hid.length?" has":""),ondragover:hideOver,ondragleave:e=>e.currentTarget.classList.remove("over"),
+      ondrop:e=>{e.preventDefault();const k=e.dataTransfer.getData("text/plain");if(k)tabMove(k,null,false,true)}},
+      h("h6",null,hid.length?`숨긴 탭 ${hid.length} · 위로 끌면 다시 보입니다`:"여기에 놓으면 숨깁니다"),
+      hid.map(([k,n,icn])=>h("button",Object.assign({"aria-current":S.view===k?"page":null,onclick:()=>go(k),title:`${n} · 위로 끌어 다시 보이기`},tabDnD(k,true)),ic(icn),n))),
     h("h6",null,"프로젝트"),PVIEWS.map(([k,n,,col])=>h("button",{"aria-current":S.view===k?"page":null,onclick:()=>{S.view=k;ls.set("desk:view",k);S.sel=null;render();$("#scroll").scrollTop=0}},h("span",{class:"dot",style:`background:${col}`}),h("span",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},n),cnt[k]?h("span",{class:"c"},cnt[k]):null)),
     projStats().filter(o=>o.total>o.done).slice(0,8).map(o=>h("button",{onclick:()=>{S.view="work";S.f.p=o.p;S.f.mode="list";render()}},h("span",{class:"dot",style:`background:${PCOL[o.p]||"var(--gray)"}`}),h("span",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},o.p),h("span",{class:"c"},o.total-o.done||""))),
     h("h6",null,"바로가기"),[["구글 캘린더","https://calendar.google.com"],["Gmail","https://mail.google.com"],["구글 드라이브","https://drive.google.com"]].map(([n,u])=>h("a",{class:"navlink",href:u,target:"_blank",rel:"noopener"},ic("ext"),n)));
-  fill($("#tabbar"),[...VIEWS,...PVIEWS].map(([k,n,icn])=>h("button",{"aria-current":S.view===k?"page":null,onclick:()=>{S.view=k;ls.set("desk:view",k);render();$("#scroll").scrollTop=0}},ic(icn),n)));
+  fill($("#tabbar"),[...shownViews(),...PVIEWS].map(([k,n,icn])=>h("button",{"aria-current":S.view===k?"page":null,onclick:()=>{S.view=k;ls.set("desk:view",k);render();$("#scroll").scrollTop=0}},ic(icn),n)));
   const V=[...VIEWS,...PVIEWS].find(v=>v[0]===S.view)||VIEWS[0];
   $("#app").classList.toggle("focus",!!S.focus);
   fill($("#brand"),h("img",{src:"icon.svg",alt:""}),h("b",null,"desk"),sideBtn());
@@ -2543,7 +2557,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="n"||e.key==="ㅜ"){e.preventDefault();openQuick("task")}
   else if(e.key==="m"||e.key==="ㅡ"){e.preventDefault();openQuick("memo")}
   else if(e.key==="/"){e.preventDefault();openPalette()}
-  else if(/^[1-8]$/.test(e.key)&&VIEWS[+e.key-1]){S.view=VIEWS[+e.key-1][0];ls.set("desk:view",S.view);S.sel=null;render()}
+  else if(/^[1-9]$/.test(e.key)&&shownViews()[+e.key-1]){S.view=shownViews()[+e.key-1][0];ls.set("desk:view",S.view);S.sel=null;render()}
 });
 // desk: 오른쪽 상세 창과 카테고리 목록은 바깥을 누르면 닫힌다(상세 창은 오른쪽으로 미끄러져 들어간다).
 // 누른 곳은 손가락을 댈 때 재 둔다. 누른 단추가 다른 업무를 열었으면(창 내용이 바뀌었으면) 닫지 않는다
