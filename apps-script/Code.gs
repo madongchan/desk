@@ -221,11 +221,29 @@ const SR_CO_URL = 'https://www.saramin.co.kr/zf_user/company-info/view?csn=';
 const SR_URL_RE = /^https?:\/\/(?:www\.)?saramin\.co\.kr\/zf_user\/jobs\/(?:relay\/)?view\?(?:[^#\s]*&)?rec_idx=(\d{1,12})(?:[&#][^\s]*)?$/i;
 const JK_URL_RE = /^https?:\/\/(?:www\.)?jobkorea\.co\.kr\/Recruit\/GI_Read\/(\d{1,12})(?:[?#][^\s]*)?$/i;
 
-/** 바깥 웹 페이지 한 장을 글로 받는다. */
-function webText_(url) {
-  const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) return '';
-  return r.getContentText('UTF-8');
+/**
+ * 바깥 웹 주소 한 장을 받는다. 바깥으로 나가는 요청은 모두 이 함수를 지난다.
+ * 사이트가 연결을 받지 않으면 UrlFetchApp은 상태 번호를 주지 않고 예외(「사용할 수 없는 주소」)를 던진다.
+ * 잠깐 끊긴 경우가 많아 1초 쉬고 한 번 더 받아 보고, 그래도 안 되면 null(못 받음)을 돌려준다.
+ */
+function fetchUrl_(url) {
+  for (let k = 0; ; k++) {
+    try { return UrlFetchApp.fetch(url, { muteHttpExceptions: true }); }
+    catch (err) { if (k) return null; Utilities.sleep(1000); }
+  }
+}
+const okText_ = function (r) { return r && r.getResponseCode() === 200 ? r.getContentText('UTF-8') : ''; };
+
+/** 바깥 웹 페이지 한 장을 글로 받는다. 못 받으면 빈 글이다. */
+function webText_(url) { return okText_(fetchUrl_(url)); }
+
+/**
+ * 여러 장을 한꺼번에 받아 글로 돌려준다. 못 받은 장은 빈 글이다.
+ * fetchAll은 한 곳이라도 연결이 안 되면 받은 것까지 모두 버리고 예외를 던진다. 그때는 한 장씩 다시 받아 못 받은 장만 비운다.
+ */
+function webTexts_(urls) {
+  try { return UrlFetchApp.fetchAll(urls.map(function (u) { return { url: u, muteHttpExceptions: true }; })).map(okText_); }
+  catch (err) { return urls.map(webText_); }
 }
 
 /**
@@ -261,8 +279,8 @@ const arcName_ = function (id) {
 };
 
 function ocr_(url) {
-  const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) throw new Error('그림을 받지 못했습니다');
+  const r = fetchUrl_(url);
+  if (!r || r.getResponseCode() !== 200) throw new Error('그림을 받지 못했습니다');
   return ocrBlob_(r.getBlob());
 }
 function ocrBlob_(blob) {
@@ -666,14 +684,12 @@ const ACTIONS = {
       if (c) r.info = Object.assign(r.info || {}, JSON.parse(c)); else need.push(r);
     });
     // 다섯 공고씩 끊어 읽는다. 게임잡·잡코리아는 공고 페이지도 함께 읽는다(게임잡은 조건 요약, 둘 다 회사 설립·사원 수). 읽은 것은 6시간 기억해 둔다
-    const page = gj || !sr, fetch5 = function (reqs) {
-      return UrlFetchApp.fetchAll(reqs).map(function (p) { return p.getResponseCode() === 200 ? p.getContentText('UTF-8') : ''; });
-    };
+    const page = gj || !sr;
     for (let i = 0; i < need.length; i += 5) {
       const part = need.slice(i, i + 5), reqs = [];
       if (i) Utilities.sleep(300);
-      part.forEach(function (r) { if (page) reqs.push({ url: r.link, muteHttpExceptions: true }); reqs.push({ url: body(r), muteHttpExceptions: true }); });
-      const resps = fetch5(reqs);
+      part.forEach(function (r) { if (page) reqs.push(r.link); reqs.push(body(r)); });
+      const resps = webTexts_(reqs);
       part.forEach(function (r, k) {
         const pg = page ? resps[2 * k] : '', text = resps[page ? 2 * k + 1 : k];
         const add = Object.assign(gj && pg ? parseJobPage(pg, '').info : {}, pg ? jobCompany(pg) : {});
@@ -696,7 +712,7 @@ const ACTIONS = {
       for (let i = 0; i < ask.length; i += 5) {
         if (i) Utilities.sleep(300);
         const part = ask.slice(i, i + 5);
-        fetch5(part.map(function (c) { return { url: SR_CO_URL + encodeURIComponent(c), muteHttpExceptions: true }; })).forEach(function (h, k) {
+        webTexts_(part.map(function (c) { return SR_CO_URL + encodeURIComponent(c); })).forEach(function (h, k) {
           if (!h) return;
           co[part[k]] = jobCompany(h);
           cache.put('co:' + part[k], JSON.stringify(co[part[k]]), 86400);
@@ -745,8 +761,8 @@ const ACTIONS = {
     jobImages(body, 30).forEach(function (src) {
       try {
         // 게임잡 그림 주소에는 역슬래시가 그대로 들어 있다(FN=\\Tong_…). 그대로는 주소로 받지 않아 %5C로 바꿔 받는다
-        const r = UrlFetchApp.fetch(src.replace(/\\/g, '%5C'), { muteHttpExceptions: true });
-        if (r.getResponseCode() !== 200) return;
+        const r = fetchUrl_(src.replace(/\\/g, '%5C'));
+        if (!r || r.getResponseCode() !== 200) return;
         const blob = r.getBlob(), bytes = blob.getBytes(), type = imgType_(bytes);
         if (!type || bytes.length > 8 * 1024 * 1024) return;
         imgs[src] = 'data:' + type + ';base64,' + Utilities.base64Encode(bytes);

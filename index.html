@@ -1361,7 +1361,7 @@ const HELP={
     {t:"근태 기록",x:"유형(야근·연차·반차 등)을 고르고 날짜와 시간을 넣어 「저장」한다.\n\n택시비를 받으면 아래 기록에서 「받음」을 누른다.\n\n급여는 가려져 있다. 「보기」를 누를 때만 불러오고 기기에 저장하지 않는다.",card:"근태 기록"}],
   job:[
     {t:"커리어",x:"공고가 들어와서 제출할 때까지를 다룬다.\n\n순서: 공고 메일 → 지원 현황 → 제출 → 지원처 시트에 기록\n\n맨 위 숫자는 단계마다 몇 곳인지다.",sel:".kpis"},
-    {t:"지원 현황",x:"지원처 카드를 끌어 단계를 옮긴다.\n관심 → 서류 준비 → 지원 완료 → 면접 → 합격\n\n카드마다 마감까지 남은 날(D-day)이 붙는다.\n카드를 누르면 지원처 시트가 열린다.\n\n「공고 메일」의 「지원처로」를 누르면 메일 제목으로 새 지원처를 바로 만든다.",card:"지원 현황"},
+    {t:"지원 현황",x:"지원처 카드를 끌어 단계를 옮긴다.\n관심 → 서류 준비 → 지원 완료 → 과제/코테 → 면접 → 합격\n(과제와 코딩테스트는 회사마다 둘 중 하나라 한 단계로 둔다)\n\n카드마다 마감까지 남은 날(D-day)이 붙는다.\n카드를 누르면 지원처 시트가 열린다.\n\n「공고 메일」의 「지원처로」를 누르면 메일 제목으로 새 지원처를 바로 만든다.",card:"지원 현황"},
     {t:"지원처 시트",x:"카드를 누르면 지원처 시트가 열린다. 어디에 무엇으로 냈는지를 남기는 곳이다.\n\n지원 경로 · 공고 링크 · 지원서 주소(지원서를 다시 보거나 고치는 페이지)\n낸 서류 · 희망 연봉 · 자기소개서 문항\n\n게임잡 · 사람인 · 잡코리아 공고 링크가 있으면 공고 본문과 그림을 저절로 보관한다. 맨 아래 「공고 원문」을 펼치면 공고가 내려가도 다시 볼 수 있다.\n왼쪽 가운데 손잡이를 끌면 창이 넓어진다.",sel:".sheet"}],
   pf:[
     {t:"제출 서류",x:"지금 회사에 내는 이력서와 포트폴리오를 그대로 보는 곳이다.\n\n연결되면 뒤에서 미리 받아 둔다. 오른쪽 「이력서」 「포트폴리오」로 바로 바꿔 본다.\n「새 탭」은 크게 보거나 인쇄할 때 쓴다.\nportfolio 저장소에서 새로 뽑으면 다음 연결 때 바뀐다.\n\n연락처가 들어 있어 이 기기에는 저장하지 않는다(창을 닫으면 사라진다).",card:"제출 서류"},
@@ -1677,10 +1677,10 @@ function payCard(){
 }
 
 /* ═════════ desk: 원본에서 다시 옮겨 온 화면 (viewPf, viewJob) ═════════ */
-const STAGES=["관심","서류 준비","지원 완료","면접","합격","불합격","보류"];
+const STAGES=["관심","서류 준비","지원 완료","과제/코테","면접","합격","불합격","보류"];
 // desk: 단계를 바꿀 때 넣을 칸. 「지원 완료」로 처음 옮기면 그날을 지원일로 적는다(이미 있으면 두고, 시트에서 고칠 수 있다)
 const stageFields=(j,st)=>st==="지원 완료"&&!j.ap?{st,ap:TODAY()}:{st};
-const SCOL={"관심":"var(--gray)","서류 준비":"var(--yellow)","지원 완료":"var(--blue)","면접":"var(--purple)","합격":"var(--green)","불합격":"var(--red)","보류":"var(--brown)"};
+const SCOL={"관심":"var(--gray)","서류 준비":"var(--yellow)","지원 완료":"var(--blue)","과제/코테":"var(--orange)","면접":"var(--purple)","합격":"var(--green)","불합격":"var(--red)","보류":"var(--brown)"};
 /* ═════════ desk: 채용 공고 — 게임잡·사람인·잡코리아의 게임 직무 공고를 내 조건 순으로 본다. 담은 공고만 저장한다 ═════════ */
 // 목록은 서버가 사이트마다 목록(검색 결과) 한 장을 읽어 준 것이다. 이 화면에만 들고 저장하지 않는다
 S.gj={d:null,busy:false,err:null,open:{},body:{},busyNo:null,n:15,fresh:{}};
@@ -1807,7 +1807,7 @@ function gjCard(){
 }
 
 function jobsCard(){
-  const js=S.data.jobs||[],main=STAGES.slice(0,5),rest=STAGES.slice(5);
+  const js=S.data.jobs||[],main=STAGES.slice(0,6),rest=STAGES.slice(6);
   const col=st=>dropZone(h("div",{class:"col"},h("header",null,h("span",{class:"tag"},h("i",{style:`background:${SCOL[st]}`}),st),h("span",{class:"faint"},js.filter(j=>(j.st||"관심")===st).length)),
       js.filter(j=>(j.st||"관심")===st).sort((a,b)=>(a.d||"9")<(b.d||"9")?-1:1).map(j=>{const n=j.d?diff(dOf(j.d),TODAY()):null;
         const el=h("button",{class:"kc",draggable:"true",onclick:()=>openSheet("jobs",j.id)},h("b",null,j.n||"(이름 없음)"),h("span",null,[j.role,j.ap?"지원 "+dOf(j.ap).slice(5).replace("-","/"):j.d?(n<0?`마감 지남`:n===0?"오늘 마감":`D-${n}`):null].filter(Boolean).join(" · ")||"—"));
@@ -2033,7 +2033,7 @@ function jmOpen(m){if(!byId(S.data.mail||[],m.id))(S.data.mail=S.data.mail||[]).
 function viewJob(){
   jmLoad();
   const js=S.data.jobs||[],today=TODAY(),live=js.filter(j=>!["합격","불합격","보류"].includes(j.st)),mails=JM.d||[];
-  const flow=[["공고 메일",mails.length,"30일"],...["관심","서류 준비","지원 완료","면접","합격"].map(s=>[s,js.filter(j=>(j.st||"관심")===s).length,""])];
+  const flow=[["공고 메일",mails.length,"30일"],...STAGES.slice(0,6).map(s=>[s,js.filter(j=>(j.st||"관심")===s).length,""])];
   const save=()=>{JM.q=(S.drafts["jm-q"]??JM.q).trim();ls.set("desk:jobq",JM.q);jmLoad(true);render()};
   if(S.drafts["jm-q"]===undefined)S.drafts["jm-q"]=JM.q;
   const mailC=card("공고 메일",{icon:"news",count:JM.loading?"불러오는 중…":`최근 30일 ${mails.length}통`,right:h("button",{class:"btn ghost sm",onclick:()=>jmLoad(true)},ic("refresh"))},
@@ -2042,7 +2042,7 @@ function viewJob(){
       h("div",{class:"body",onclick:()=>jmOpen(m)},h("span",{class:"tt"},m.subj),h("div",{class:"meta"},h("span",null,fmtMD(dOf(m.at))),h("span",null,m.from))),
       h("button",{class:"btn sm",onclick:()=>{S.drafts["j-n"]=m.subj.replace(/^\[[^\]]*\]\s*/,"").slice(0,40);render();const el=$("#j-n");if(el){el.scrollIntoView({block:"center"});el.focus();el.select()}}},"지원처로")))):(!JM.loading&&!JM.err?h("div",{class:"empty"},"찾은 메일이 없습니다"):null),
     h("div",{class:"row"},draftIn("jm-q",{class:"in grow",placeholder:"기본: 제목에 채용·공고·면접·서류전형·입사지원","aria-label":"메일 검색 조건",onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing)save()}}),h("button",{class:"btn ghost sm",onclick:save},"검색 조건 저장")));
-  return [h("div",{class:"kpis",style:"grid-template-columns:repeat(6,minmax(0,1fr))"},flow.map(([n,v,s])=>kpi(n,v,"건",s))),jobsCard(),gjCard(),mailC];
+  return [h("div",{class:"kpis",style:`grid-template-columns:repeat(${flow.length},minmax(0,1fr))`},flow.map(([n,v,s])=>kpi(n,v,"건",s))),jobsCard(),gjCard(),mailC];
 }
 const gmailUrl=(acct,id)=>`https://mail.google.com/mail/u/?authuser=${encodeURIComponent(acct||"")}#all/${id}`;
 function mailBox(src){return S.data} // desk: 구글 계정이 하나다

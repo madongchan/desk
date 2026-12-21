@@ -93,7 +93,10 @@ function makeContext(root, props, files) {
   // 가짜 바깥 웹과 가짜 글자 읽기(OCR). web에 주소 → { text } 또는 { bytes, type }을 넣어 두면 그 주소가 답한다
   const web = {}, ocr = { text: '', made: [], types: [], removed: [], fail: false, batches: [], fetched: [] };
   const ctx = vm.createContext({
-    UrlFetchApp: { fetchAll(reqs) { ocr.batches.push(reqs.length); return reqs.map(q => this.fetch(q.url)); }, fetch: url => { const r = web[url]; ocr.fetched.push(url);
+    // web[url].down: 그 주소는 연결이 안 된다(진짜처럼 상태 번호 대신 예외). 숫자면 그 횟수만큼만 안 된다. fetchAll은 한 곳이라도 안 되면 통째로 예외
+    UrlFetchApp: { fetchAll(reqs) { ocr.batches.push(reqs.length); if (reqs.some(q => web[q.url] && web[q.url].down)) { reqs.forEach(q => { const w = web[q.url]; if (w && typeof w.down === 'number') w.down--; }); throw new Error('사용할 수 없는 주소: ' + reqs.find(q => web[q.url] && web[q.url].down !== undefined).url); } return reqs.map(q => this.fetch(q.url)); },
+      fetch: url => { const r = web[url]; ocr.fetched.push(url);
+      if (r && r.down) { if (typeof r.down === 'number') r.down--; throw new Error('사용할 수 없는 주소: ' + url); }
       return { getResponseCode: () => (r ? 200 : 404), getContentText: () => (r && r.text) || '',
         getBlob: () => { let type = (r && r.type) || 'text/html';
           return { getBytes: () => (r && r.bytes) || Buffer.from((r && r.text) || ''), getContentType: () => type, setContentType(t) { type = t; return this; } }; } }; } },

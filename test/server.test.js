@@ -552,6 +552,19 @@ g.web[JK + '/Search/?tabType=recruit&stext=' + encodeURIComponent('게임 서버
   '<span>탄탄한 중견기업</span><span>스크랩</span><span>서버 프로그래머</span></a><span>다른게임즈</span><span>경기 성남시</span><span>게임개발자</span><span>즉시 지원</span><span>경력2년↑</span></div>' };
 assert.deepStrictEqual(post('jobList', { site: 'jobkorea', duty: 16 }).data.rows.map(x => [x.no, x.n, x.role, x.area, x.info['경력'], x.link]),
   [['jk-321', '다른게임즈', '서버 프로그래머', '경기 성남시', '경력2년↑', JK + '/Recruit/GI_Read/321']]);
+// 사이트가 연결을 받지 않으면 진짜 UrlFetchApp은 상태 번호 대신 예외(「사용할 수 없는 주소」)를 던지고, fetchAll은 한 곳만 안 돼도 통째로 예외다.
+// 공고 하나가 안 되어도 목록은 남기고 그 공고만 비운다. 목록 주소가 잠깐 끊기면 한 번 더 받아 보고, 계속 안 되면 목록을 못 읽었다고 알린다
+const JKQ = JK + '/Search/?tabType=recruit&stext=' + encodeURIComponent('게임 AI');
+const jkCard = n => '<div data-sentry-component="CardJob"><a href="https://www.jobkorea.co.kr/Recruit/GI_Read/' + n + '">' +
+  '<span>탄탄한 중견기업</span><span>스크랩</span><span>클라이언트 ' + n + '</span></a><span>회사 ' + n + '</span><span>서울 강남구</span><span>게임개발자</span><span>즉시 지원</span><span>경력무관</span></div>';
+g.web[JKQ] = { text: jkCard(701) + jkCard(702), down: 1 };
+g.web[JK + '/Recruit/GI_Read_Comt_Ifrm?Gno=701'] = { text: '<div><p>자격 요건: Unity로 출시 경험</p>' + '<p>근무 안내</p>'.repeat(40) + '</div>' };
+g.web[JK + '/Recruit/GI_Read/702'] = { down: true };
+r = post('jobList', { site: 'jobkorea', duty: 3 });
+assert.strictEqual(r.ok, true, r.error);
+assert.deepStrictEqual(r.data.rows.map(x => [x.no, x.info['엔진'] || null]), [['jk-701', 'Unity'], ['jk-702', null]]);
+g.web[JKQ].down = true;
+assert.match(post('jobList', { site: 'jobkorea', duty: 3 }).error, /잡코리아 목록을 읽지 못했습니다/);
 // 사람인 공고 한 장: 공유용 요약에서 회사·제목·조건을, 본문 틀에서 글을 읽는다
 g.web[SR + '/zf_user/jobs/relay/view?rec_idx=555'] = { text: '<meta property="og:title" content="[어느게임즈] Unity 클라이언트 개발자(D-3) - 사람인">' +
   '<meta property="og:description" content="어느게임즈, Unity 클라이언트 개발자, 경력:경력 1~3년, 학력:대학교졸업, 마감일:2026-12-31, 홈페이지:">' };
