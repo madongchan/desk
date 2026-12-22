@@ -36,7 +36,7 @@ function main() {
   }
 
   function start() {
-    // 로그인 직후에는 구글 드라이브(Z:)가 아직 안 붙었을 수 있다
+    // 로그인 직후에는 구글 드라이브가 아직 안 붙었을 수 있다
     if (!fs.existsSync(vault)) { setTimeout(start, 30000); return; }
     const w = fs.watch(vault, { recursive: true }, (ev, name) => {
       if (!name || skip(name, dataTop)) return;
