@@ -100,6 +100,8 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .kote{flex:1;min-height:0;display:flex;flex-direction:column}
 .kote iframe{flex:1;border:0;width:100%}
 .kote .banner{margin:16px}
+.kote-line{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-radius:10px;padding:8px 12px;margin:0 0 10px;background:var(--fill);color:var(--fg);font:inherit;cursor:pointer}
+.kote-line b{color:var(--blue)}
 .page{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr);max-width:1240px;margin:0 auto;align-content:start}
 
 /* ── 공통 요소 ── */
@@ -1194,7 +1196,7 @@ function viewToday(){
 
   // desk: 스캔, 브리핑 카드와 문장 카드는 뺐다
   return [h("div",{class:"today-g"},
-      h("div",null,hero,h("div",{class:"quick-row"},quickAdd()),over,timeline,anytime),
+      h("div",null,hero,h("div",{class:"quick-row"},quickAdd()),practiceLine(),over,timeline,anytime),
       h("div",null,dueSec(open,today),jobSec(today),weekSec(),habitSec(today))),
     S.weekFull?weekCard():null];
 }
@@ -1605,11 +1607,12 @@ const KOTE="http://127.0.0.1:8737";
 let koteFrame=null,koteState=""; // "" | check | off
 function viewKote(){
   const box=$("#kote");
+  koteDayAt=0; // 연습하고 돌아오면 오늘 분량을 다시 묻는다
   if(matchMedia("(hover:none) and (pointer:coarse)").matches){fill(box,h("div",{class:"banner"},"연습은 PC에서만 된다. 코드를 컴파일하는 도우미가 PC에서 돈다."));return}
   if(koteFrame){koteFrame.contentWindow.postMessage({theme:deskTheme.get()},KOTE);return}
   if(!koteState)koteCheck();
   fill(box,koteState==="off"
-    ?h("div",{class:"banner"},"PC에서 tools/kote.cmd 를 켜야 합니다. 켰는데도 이 글이 보이면 주소 표시줄의 사이트 설정에서 이 PC 앱 접근을 허용합니다. ",h("button",{class:"btn",onclick:()=>{koteState="";viewKote()}},"다시 시도"))
+    ?h("div",{class:"banner"},"PC에서 tools/kote.vbs 를 더블클릭해야 합니다(창 없이 뒤에서 돕니다). 켰는데도 이 글이 보이면 주소 표시줄의 사이트 설정에서 이 PC 앱 접근을 허용합니다. ",h("button",{class:"btn",onclick:()=>{koteState="";viewKote()}},"다시 시도"))
     :h("div",{class:"banner"},"도우미를 찾는 중입니다. 브라우저가 이 PC 접근을 물으면 허용합니다."));
 }
 // 도우미가 켜져 있을 때만 틀을 만든다(꺼진 주소를 담으면 빈 오류 화면이 뜬다)
@@ -1621,6 +1624,33 @@ async function koteCheck(){
   // Chrome 은 바깥 사이트 안의 틀이 이 PC에 닿으려면 allow 로 권한을 넘겨야 한다
   koteFrame=h("iframe",{title:"코테·CS·면접 연습",allow:"loopback-network; local-network-access",src:KOTE+"/?embed&theme="+deskTheme.get()});
   fill($("#kote"),koteFrame);
+}
+// 「오늘」 화면의 연습 분량 한 줄. null 아직 모름, false 도우미 꺼짐, "ask" 접근 허용 전
+let koteDay=null,koteDayAt=0;
+function practiceLine(){
+  if(matchMedia("(hover:none) and (pointer:coarse)").matches)return null;
+  const el=h("button",{class:"kote-line",id:"kote-line",onclick:()=>{S.view="kote";render()}});
+  paintPractice(el);koteToday();
+  return el;
+}
+function paintPractice(el){
+  const p=koteDay;
+  el.hidden=p===null;
+  if(p===false)fill(el,h("span",null,"연습: 도우미가 꺼져 있다. tools/kote.vbs 를 더블클릭하면 오늘 분량이 보인다."));
+  else if(p==="ask")fill(el,h("span",null,"연습 탭을 한 번 열어 이 PC 접근을 허용하면 오늘 분량이 여기에 보인다."));
+  else if(p)fill(el,h("b",null,p.complete?"✓ 오늘 연습 다 채움":"오늘 연습 "+p.done+" / "+p.total),
+    h("span",null,p.day+"일차 · 연속 "+p.streak+"일"),h("span",{style:"margin-left:auto"},p.complete?"더 하기 →":"이어서 하기 →"));
+}
+async function koteToday(){
+  if(Date.now()-koteDayAt<15000)return;
+  koteDayAt=Date.now();
+  try{
+    // 묻기 전 상태에서 부르면 첫 화면에 권한 창이 뜬다. 그때는 부르지 않는다
+    const perm=await navigator.permissions.query({name:"loopback-network"}).catch(()=>null);
+    if(perm&&perm.state==="prompt"&&location.hostname!=="localhost")koteDay="ask";
+    else{const r=await fetch(KOTE+"/today",{cache:"no-store"});if(!r.ok)throw 0;koteDay=await r.json()}
+  }catch{koteDay=false}
+  const el=$("#kote-line");if(el)paintPractice(el);
 }
 $("#tabset").onclick=()=>{S.tabSet=true;render()};
 function openPalette(){S.palette={q:"",i:0};render();setTimeout(()=>{const el=$("#pal-in");el&&el.focus()},0)}

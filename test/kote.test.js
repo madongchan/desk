@@ -13,6 +13,8 @@ const { PROBLEMS } = require('../tools/kote/problems.js');
 const { CS } = require('../tools/kote/cs.js');
 const { INTERVIEW } = require('../tools/kote/interview.js');
 const { UNITS } = require('../tools/kote/grammar.js');
+const plan = require('../tools/kote/plan.js');
+const io = require('../tools/kote/io.js');
 const { createServer, judge } = require('../tools/kote/server.js');
 
 // 문제·질문 묶음
@@ -63,6 +65,39 @@ assert.strictEqual(judge(out(3), 4).verdict, 'wrong');
 assert.strictEqual(judge({ code: 1, out: '', why: 'time' }, 4).verdict, 'time');
 assert.strictEqual(judge({ code: 0, out: '', why: '' }, 4).verdict, 'runtime');
 
+// 입출력형: 같은 문제를 입력 글과 출력 글로 바꾼다
+assert.strictEqual(io.toStdin([['int[]', 'a'], ['int', 'k']], [[1, 2], 3]), '2\n1 2\n3');
+assert.strictEqual(io.toStdin([['int[][]', 'g'], ['string[]', 's']], [[[1, 2]], ['add 1']]), '1\n1 2\n1\nadd 1');
+assert.strictEqual(io.toStdout('int[]', [1, 2]), '1 2');
+assert.strictEqual(io.toStdout('bool', true), 'true');
+assert.strictEqual(io.normal('a \r\nb\n\n'), 'a\nb');
+
+// 오늘 분량: 다 채운 날이 쌓이면 며칠째·연속이 늘고, 3일째에는 코테 하나가 입출력형이다
+{
+  const lists = { gr: UNITS.map(u => ({ ...u })), code: PROBLEMS, cs: CS, iv: INTERVIEW.map(q => ({ ...q, stage: 1 })) };
+  const st = { gr: core.freshCs(), code: core.fresh(), cs: core.freshCs(), iv: core.freshCs() };
+  const day = (date, finish) => {
+    let p = plan.progress(st, lists, date);
+    if (!finish) return p;
+    for (const step of p.steps) for (const i of step.items) core.rec(st[step.key], i.id).done = date;
+    return plan.progress(st, lists, date);
+  };
+  let p = day('2026-02-01');
+  assert.deepStrictEqual(p.steps.map(x => x.items.length), [1, 3, 5, 1]);
+  assert.deepStrictEqual([p.day, p.streak, p.complete], [1, 0, false]);
+  p = day('2026-02-01', true);
+  assert.deepStrictEqual([p.complete, p.streak, p.done], [true, 1, p.total]);
+  day('2026-02-02', true);
+  p = day('2026-02-03');
+  assert.deepStrictEqual([p.day, p.streak, p.steps[1].items[0].io], [3, 2, true]);
+  assert.strictEqual(p.calendar.length, 14);
+  plan.setAmount(st, 'light');
+  assert.deepStrictEqual(day('2026-02-03').steps.map(x => x.items.length), [1, 2, 3, 1]);
+  // 하루 빠지면 연속은 끊기고 며칠째는 그대로다
+  p = day('2026-02-05');
+  assert.deepStrictEqual([p.streak, p.day], [0, 3]);
+}
+
 // 면접 질문: 저장소에는 흔한 질문만 있고 답 뼈대는 볼트 파일에서 온다
 assert.ok(INTERVIEW.length >= 35);
 assert.strictEqual(new Set(INTERVIEW.map(q => q.id)).size, INTERVIEW.length);
@@ -102,8 +137,15 @@ const server = createServer().listen(0, '127.0.0.1', async () => {
     assert.strictEqual((await api('constructor', {})).status, 404);
 
     const state = JSON.parse((await api('state', {})).text);
-    assert.strictEqual(state.today.length, 5);
-    assert.strictEqual(state.cs.today.length, 10);
+    assert.strictEqual(state.today.length, 3);
+    assert.strictEqual(state.cs.today.length, 5);
+    assert.deepStrictEqual([state.progress.total, state.progress.done], [10, 0]);
+    const today = await call('GET', '/today', { host: self, origin: desk });
+    assert.strictEqual(today.status, 200);
+    assert.strictEqual(JSON.parse(today.text).total, 10);
+    assert.strictEqual(today.headers['access-control-allow-origin'], desk);
+    assert.strictEqual((await call('GET', '/today', { host: self, origin: 'https://evil.example' })).status, 403);
+    assert.strictEqual((await api('quit', {}, { origin: 'https://evil.example' })).status, 403);
     const id = state.today[0].id;
     let view = JSON.parse((await api('problem', { id })).text);
     assert.strictEqual(view.solution, null);
@@ -115,7 +157,7 @@ const server = createServer().listen(0, '127.0.0.1', async () => {
     assert.ok(view.solution.includes('class Solution'));
     assert.ok(view.template.includes('answer') && view.params.length);
 
-    assert.strictEqual(state.iv.today.length, 5);
+    assert.strictEqual(state.iv.today.length, 1);
     assert.strictEqual(state.iv.all.length, INTERVIEW.length + 1);
     const iv = { id: 'iv-intro', set: 'iv' };
     assert.strictEqual(JSON.parse((await api('cs/get', iv)).text).answer, null);
@@ -130,8 +172,8 @@ const server = createServer().listen(0, '127.0.0.1', async () => {
     assert.ok(JSON.parse((await api('cs/reveal', { id: csId, text: '내 답' })).text).answer);
 
     // 문법: 정답은 맞히기 전엔 안 나오고, 보면 1일 뒤 복습 대상이 된다
-    assert.ok(UNITS.length >= 25 && UNITS.every(u => u.tasks.length >= 2));
-    assert.strictEqual(state.gr.today.length, 2);
+    assert.ok(UNITS.length >= 30 && UNITS.every(u => u.tasks.length === 3 && u.when && u.output && u.mistake));
+    assert.strictEqual(state.gr.today.length, 1);
     const unit = { id: state.gr.today[0].id };
     let gr = JSON.parse((await api('gr/get', unit)).text);
     assert.ok(gr.tasks.every(t => t.solution === null && t.template.includes('___')));

@@ -3,7 +3,26 @@
 const { PROBLEMS } = require('./problems.js');
 const { CS } = require('./cs.js');
 const { UNITS, RELATED } = require('./grammar.js');
-const { grade, runExample } = require('./server.js');
+const { grade, gradeIo, runExample } = require('./server.js');
+const io = require('./io.js');
+
+// 입출력형 점검용: 함수형 정답 앞에 입력을 읽고 답을 출력하는 Main 을 붙인다
+const read = type => ({
+  int: 'int.Parse(R())', long: 'long.Parse(R())', string: 'R()',
+  'int[]': 'Ints()', 'string[]': 'Enumerable.Range(0, int.Parse(R())).Select(_ => R()).ToArray()',
+  'int[][]': 'Enumerable.Range(0, int.Parse(R())).Select(_ => Row()).ToArray()'
+})[type];
+const program = q => q.sol + `
+public class Program {
+    static string R() => System.Console.ReadLine();
+    static int[] Row() => R().Split(' ', System.StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
+    static int[] Ints() { R(); return Row(); }
+    public static void Main() {
+        var r = new Solution().solution(${q.params.map(([type]) => read(type)).join(', ')});
+        System.Console.WriteLine(${q.ret.endsWith('[]') ? `string.Join("${q.ret === 'string[]' ? '\\n' : ' '}", r)` : q.ret === 'bool' ? 'r ? "true" : "false"' : 'r'});
+    }
+}
+`;
 
 (async () => {
   const bad = [];
@@ -11,6 +30,8 @@ const { grade, runExample } = require('./server.js');
     const r = await grade(q, q.sol, 'submit');
     console.log(`${r.verdict === 'ok' ? 'ok  ' : 'FAIL'} ${q.stage} ${q.id} ${r.verdict === 'ok' ? r.total : JSON.stringify(r)}`);
     if (r.verdict !== 'ok') bad.push(q.id);
+    const r2 = await gradeIo(program(q), [...q.ex, ...q.tests].map(([args, out]) => [io.toStdin(q.params, args), io.toStdout(q.ret, out)]), true);
+    if (r2.verdict !== 'ok') { console.log('FAIL 입출력형 ' + q.id + ' ' + JSON.stringify(r2).slice(0, 600)); bad.push(q.id); }
   }
   console.log(`문제 ${PROBLEMS.length}개 중 실패 ${bad.length}개, CS 질문 ${CS.length}개`);
   if (bad.length) process.exitCode = 1;
@@ -18,13 +39,16 @@ const { grade, runExample } = require('./server.js');
   // 문법: 예제는 돌아가며 출력이 있고, 정답은 통과하고, 빈칸 틀은 그대로는 통과하지 않는다
   const wrong = [];
   for (const u of UNITS) {
-    const e = await runExample(u.example);
-    if (e.verdict !== 'ok' || !e.log) wrong.push(u.id + ' 예제 ' + JSON.stringify(e));
+    const e = await runExample(u.example, u.stdin);
+    if (e.verdict !== 'ok' || e.log !== u.output) wrong.push(u.id + ' 예제 출력이 적어 둔 것과 다르다 ' + JSON.stringify(e));
     for (const x of u.tasks) {
       const q = { ...x, ex: x.cases, tests: [] };
-      const r = await grade(q, x.sol, 'run');
+      const run = code => x.kind === 'io' ? gradeIo(code, x.cases) : grade(q, code, 'run');
+      const r = await run(x.sol);
+      const blanks = x.template.split('___').length - 1;
+      if (x.tips.length ? x.tips.length !== blanks : !x.id.endsWith('-1')) wrong.push(x.id + ' 빈칸 설명 수가 다르다');
       if (r.verdict !== 'ok') wrong.push(x.id + ' 정답 ' + JSON.stringify(r));
-      if (!x.template.includes('___') || (await grade(q, x.template, 'run')).verdict === 'ok') wrong.push(x.id + ' 빈칸 없음');
+      if (!x.template.includes('___') || (await run(x.template)).verdict === 'ok') wrong.push(x.id + ' 빈칸 없음');
     }
     console.log('문법 ' + u.id);
   }
