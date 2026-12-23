@@ -349,8 +349,15 @@ post('jobMail', { q: '채용\n' + 'x'.repeat(500) });
 assert.ok(g.searches().slice(-1)[0].length <= 220 && !g.searches().slice(-1)[0].includes('\n'));
 post('mailAct', { id: 't2', op: 'archive' });
 assert.deepStrictEqual(post('load', {}).data.mail.map(m => m.id), ['t1']);
+// 화면이 nomail을 보내면 load는 메일을 읽지 않고, mail 동작이 같은 목록을 준다
+const searched = g.searches().length;
+r = post('load', { nomail: true });
+assert.ok(r.ok && r.data.mail === null && r.data.mailError === null);
+assert.strictEqual(g.searches().length, searched);
+assert.deepStrictEqual(post('mail', {}).data.map(m => m.id), ['t1']);
 // 메일을 못 읽어도 할 일은 나온다
 g.breakMail(true);
+assert.match(post('mail', {}).error, /권한/);
 r = post('load', {});
 assert.ok(r.ok && r.data.tasks.length > 0 && r.data.mail === null && /권한/.test(r.data.mailError));
 g.breakMail(false);

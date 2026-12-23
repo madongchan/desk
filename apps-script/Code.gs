@@ -13,7 +13,7 @@
  */
 
 const TZ = 'Asia/Seoul';
-const VERSION = '2026-12-23c';
+const VERSION = '2026-12-23d';
 const WORK_FILE = '작업 목록.json';   // PC의 tools/sync-vault.js가 쓰는 파일. 서버는 읽기만 한다
 const DOC_FILE = '문서 목록.json';    // 문서 탭: 같은 프로그램이 볼트 전체를 훑어 쓴다(노트 경로와 노트끼리의 링크)
 const GIT_FILE = '작업 내역.md';   // PC의 tools/sync-git.js가 쓰는 파일. 서버는 읽기만 한다
@@ -468,7 +468,8 @@ const ACTIONS = {
       news: [], logs: [], sorries: [], scans: [],
     };
     // 캘린더나 메일을 못 읽어도 할 일은 보여야 한다
-    try { out.mail = mailList_(); } catch (err) { out.mailError = String(err && err.message || err); }
+    // 메일은 본문까지 읽어 느리다. nomail을 보낸 화면은 그린 뒤에 mail 동작으로 따로 받는다. 안 보내는 옛 화면에는 전처럼 같이 준다
+    if (!a.nomail) { try { out.mail = mailList_(); } catch (err) { out.mailError = String(err && err.message || err); } }
     try { out.events = calendarEvents_(addDays_(today, -45), addDays_(today, 90)); } catch (err) { out.calError = String(err && err.message || err); }
     return out;
   },
@@ -692,6 +693,9 @@ const ACTIONS = {
     const text = locate_(id, true).getBlob().getDataAsString('UTF-8');
     return { entries: parseLog(text, 80), at: new Date().toISOString() };
   },
+
+  /** 받은편지함 30건. */
+  mail: function () { return mailList_(); },
 
   /** 메일 대화에 읽음, 안 읽음, 보관, 별표 처리를 한다. 지우기는 없다. */
   mailAct: function (a) {
