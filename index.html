@@ -750,6 +750,7 @@ a.mdl{text-decoration:none;cursor:pointer}a.mdl:hover{text-decoration:underline}
     <div class="brand" id="brand"></div>
     <nav class="nav" id="nav"></nav>
     <div class="side-foot">
+      <a id="kote-link" target="_blank" rel="noopener" title="코딩 테스트·CS 연습 (이 PC에서 tools/kote.cmd 를 먼저 켠다)">코테</a>
       <a href="https://calendar.google.com" target="_blank" rel="noopener" title="구글 캘린더">달력</a>
       <a href="https://mail.google.com" target="_blank" rel="noopener" title="Gmail">메일</a>
       <a href="https://drive.google.com" target="_blank" rel="noopener" title="구글 드라이브">드라이브</a>
@@ -1597,11 +1598,13 @@ function helpView(){
 }
 
 /* ═════════ 명령 팔레트 ═════════ */
+// desk: 코테·CS 연습은 PC에서 도는 도우미(tools/kote)가 띄운다. 지금 테마를 넘겨 준다
+const koteUrl=()=>"http://127.0.0.1:8737/#theme="+deskTheme.get();
 function openPalette(){S.palette={q:"",i:0};render();setTimeout(()=>{const el=$("#pal-in");el&&el.focus()},0)}
 function paletteItems(q){
   const L=q.trim().toLowerCase(),out=[];
   const cmds=[["새 업무",()=>{S.view="today";S.qmode="task";render();setTimeout(()=>$("#q-main")&&$("#q-main").focus(),0)}],["새 메모",()=>{S.view="today";S.qmode="memo";render();setTimeout(()=>$("#q-main")&&$("#q-main").focus(),0)}],
-    ["옵시디언 새로고침",()=>refresh()],["이 기기 잠그기",askLock],...THEMES.map(([v,n])=>[`테마: ${n}`,()=>deskTheme.set(v)]),...VIEWS.map(([k,n])=>[`${n} 화면으로`,()=>{S.view=k;render()}])];
+    ["옵시디언 새로고침",()=>refresh()],["이 기기 잠그기",askLock],["코테·CS 연습 열기 (PC)",()=>window.open(koteUrl(),"_blank","noopener")],...THEMES.map(([v,n])=>[`테마: ${n}`,()=>deskTheme.set(v)]),...VIEWS.map(([k,n])=>[`${n} 화면으로`,()=>{S.view=k;render()}])];
   cmds.forEach(([n,fn])=>{if(!L||n.toLowerCase().includes(L))out.push({n,sub:"명령",fn})});
   if(L&&S.data){
     S.data.tasks.filter(t=>(t.t+" "+(t.detail||"")).toLowerCase().includes(L)).slice(0,12).forEach(t=>out.push({n:t.t,sub:(isDone(t)?"완료 · ":"")+(t.d?fmtMD(dOf(t.d)):"업무"),fn:()=>openSheet("tasks",t.id)}));
@@ -2782,6 +2785,7 @@ function render(){
   fill($("#nav"),GROUPS.map(groupBtn));
   fill($("#tabbar"),GROUPS.map(groupBtn));
   fill($("#theme-foot"),themeSel());
+  $("#kote-link").href=koteUrl();
   const V=VIEWS.find(v=>v[0]===S.view)||VIEWS[0];
   $("#app").classList.toggle("focus",!!S.focus);
   fill($("#brand"),h("img",{src:"icon.svg",alt:"desk"}));
@@ -2801,7 +2805,7 @@ function render(){
   const views={today:viewToday,work:viewWork,mail:viewMail,life:viewLife,att:viewAtt,pf:viewPf,job:viewJob,lib:viewLib,pics:viewPics,docs:viewDocs};
   let content;try{content=(views[S.view]||viewToday)()}catch(e){console.error(e);content=h("div",{class:"banner"},"이 화면을 그리는 중 문제가 생겼습니다: "+e.message)}
   // 좁은 화면에는 왼쪽 줄이 없어 더보기 화면 위에 테마 고르기를 둔다
-  fill($("#page"),...[G[0]==="more"?h("label",{class:"theme-row"},"화면 테마",themeSel()):null,connBanner(),...[].concat(content)].filter(Boolean));
+  fill($("#page"),...[G[0]==="more"?h("label",{class:"theme-row"},"화면 테마",themeSel()):null,G[0]==="more"?h("div",{class:"theme-row"},"코딩 테스트·CS 연습은 PC에서만 된다"):null,connBanner(),...[].concat(content)].filter(Boolean));
   if(S.view==="pf")pfdPlace();
   if(S.data){pfdPrefetch();arcAutoAll()}
   if(S.help&&S.help.v!==S.view)S.help=null;

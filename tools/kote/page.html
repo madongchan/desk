@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>코테 · CS 연습</title>
+<style>
+/*TOKENS*/
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--wall);color:var(--fg);font:14px/1.5 var(--font);display:grid;grid-template-rows:auto minmax(0,1fr)}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:7px;padding:6px 12px;background:var(--fill);font-weight:500}
+button:hover{background:var(--fill-2)}
+button:disabled{opacity:.5;cursor:default}
+button.pri{background:var(--blue);color:var(--on-blue)}
+:focus-visible{outline:3px solid rgba(91,122,153,.55);outline-offset:1px}
+select{background:var(--pop);border:1px solid var(--line);border-radius:7px;padding:3px 6px}
+header{display:flex;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--side)}
+header .sp{flex:1}
+header label{font-size:12.5px;color:var(--fg2);display:flex;align-items:center;gap:6px}
+.tabs button{background:transparent;color:var(--fg2)}
+.tabs button[aria-current]{background:var(--blue-soft);color:var(--blue);font-weight:600}
+main{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1.15fr);min-height:0}
+main.cs{grid-template-columns:300px minmax(0,1fr)}
+main>*{min-height:0;overflow:auto;padding:14px}
+nav{border-right:1px solid var(--line);background:var(--side)}
+nav button{display:block;width:100%;text-align:left;background:transparent;font-weight:400;padding:6px 8px}
+nav button[aria-current]{background:var(--blue-soft);color:var(--blue);font-weight:600}
+nav .meta,.dim{color:var(--fg3);font-size:12px}
+nav summary{cursor:pointer;color:var(--fg2);font-size:12.5px;margin:8px 0 4px}
+h2{font-size:17px;margin:0 0 8px}
+h3{font-size:13px;margin:14px 0 4px;color:var(--fg2)}
+pre{font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:4px 0;white-space:pre-wrap;word-break:break-all;max-height:320px;overflow:auto}
+p{margin:4px 0;white-space:pre-wrap}
+.io{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hint{border-left:3px solid var(--blue);background:var(--blue-soft);padding:6px 10px;margin:6px 0;border-radius:0 8px 8px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.work{border-left:1px solid var(--line);display:flex;flex-direction:column}
+textarea{width:100%;background:var(--card-2);border:1px solid var(--line);border-radius:8px;padding:10px}
+#code{flex:1 0 320px;resize:none;font:13.5px/1.55 Consolas,"Cascadia Mono",monospace;white-space:pre;tab-size:4}
+#custom{font:12.5px Consolas,monospace}
+#answer{min-height:140px;resize:vertical}
+.ok{color:var(--green);font-weight:600}
+.bad{color:var(--red);font-weight:600}
+.phone{display:none;padding:24px}
+@media (max-width:820px){main,header{display:none}.phone{display:block}body{display:block}}
+</style>
+</head>
+<body>
+<header>
+  <strong>연습</strong>
+  <div class="tabs">
+    <button id="tab-code">코테</button>
+    <button id="tab-cs">CS</button>
+  </div>
+  <span id="progress" class="dim"></span>
+  <span class="sp"></span>
+  <label>하루 <select id="per"></select></label>
+  <label>테마 <select id="theme"><option value="system">시스템</option><option value="light">라이트</option><option value="dark">다크</option></select></label>
+</header>
+<main id="main"></main>
+<div class="phone">이 화면은 PC에서만 쓴다. 코드를 컴파일하는 도우미가 PC에서 돈다.</div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+function h(tag,attrs,...kids){
+  const el=document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){
+    if(v===null||v===undefined||v===false)continue;
+    if(k.startsWith("on"))el.addEventListener(k.slice(2),v);
+    else if(k in el&&k!=="list")el[k]=v;
+    else el.setAttribute(k,v);
+  }
+  for(const c of kids.flat())if(c!==null&&c!==undefined&&c!==false)el.append(c);
+  return el;
+}
+const store={get:(k,d)=>localStorage.getItem("kote:"+k)??d,set:(k,v)=>localStorage.setItem("kote:"+k,v)};
+
+/* 테마: desk 에서 넘겨 준 값(#theme=)이 있으면 따르고, 없으면 시스템 */
+const mq=matchMedia("(prefers-color-scheme: dark)");
+const fromDesk=/theme=(system|light|dark)/.exec(location.hash);
+if(fromDesk){store.set("theme",fromDesk[1]);history.replaceState(null,"","/")}
+function applyTheme(){const t=store.get("theme","system");$("#theme").value=t;document.documentElement.dataset.theme=t==="dark"||t!=="light"&&mq.matches?"dark":"light"}
+mq.addEventListener("change",applyTheme);
+$("#theme").addEventListener("change",e=>{store.set("theme",e.target.value);applyTheme()});
+applyTheme();
+
+async function api(name,body={}){
+  let res;
+  try{res=await fetch("/api/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}
+  catch{throw new Error("도우미가 꺼져 있다. tools/kote.cmd 를 다시 연다.")}
+  const data=await res.json();
+  if(!res.ok)throw new Error(data.error||res.status);
+  return data;
+}
+
+let S=null,tab=store.get("tab","code"),cur={code:null,cs:null},view=null,busy=false;
+const VERDICT={ok:"통과",wrong:"오답",time:"시간 초과 (3초)",runtime:"실행 중 오류",output:"출력이 너무 많다",compile:"컴파일 오류"};
+
+const TEMPLATE=`using System;
+using System.Collections.Generic;
+using System.Linq;
+
+class Program
+{
+    static void Main()
+    {
+
+    }
+}
+`;
+const draftKey=()=>"draft:"+view.id+":"+view.round;
+
+function sideList(){
+  const isCs=tab==="cs",data=isCs?S.cs:S;
+  const item=q=>h("button",{"aria-current":cur[tab]===q.id?"true":null,onclick:()=>open(q.id)},
+    (q.done?(isCs?(q.ok?"✓ ":"✗ "):(q.gaveUp?"– ":"✓ ")):"○ ")+(isCs?q.q:q.title),
+    isCs?h("div",{class:"meta"},q.topic+(q.round>1?" · 복습":"")):q.round>1?h("span",{class:"meta"}," 복습"):null);
+  const groups=isCs?[...new Set(data.all.map(q=>q.topic))].map(t=>[t,data.all.filter(q=>q.topic===t)]):S.stages.map((n,i)=>[(i+1)+". "+n,data.all.filter(q=>q.stage===i+1)]);
+  return h("nav",{id:"nav"},h("h3",null,"오늘 "+data.today.filter(q=>q.done).length+" / "+data.today.length),data.today.map(item),
+    h("button",{class:"dim",onclick:async()=>{const r=await api("more",{cs:isCs});await refresh();if(r.id)open(r.id)}},"+ 하나 더 받기"),
+    groups.map(([n,list])=>h("details",{id:"g-"+n,open:openGroups.has(n),ontoggle:e=>e.target.open?openGroups.add(n):openGroups.delete(n)},h("summary",null,n),list.map(item))));
+}
+const openGroups=new Set();
+
+function header(){
+  $("#tab-code").toggleAttribute("aria-current",tab==="code");
+  $("#tab-cs").toggleAttribute("aria-current",tab==="cs");
+  const per=$("#per"),[min,max,now]=tab==="cs"?[5,20,S.cs.perDay]:[3,10,S.perDay];
+  per.replaceChildren(...Array.from({length:max-min+1},(_,i)=>h("option",{value:min+i},(min+i)+"개")));
+  per.value=now;
+  $("#progress").textContent=tab==="cs"?"답을 먼저 적어야 모범 답이 열린다":`지금 단계 ${S.level}. ${S.stages[S.level-1]} · 힌트 없이 연속 ${S.streak}/${S.streakNeed}`;
+}
+
+/* 편집기: Tab 들여쓰기, Enter 자동 들여쓰기. execCommand 는 되돌리기(Ctrl+Z)가 살아 있다 */
+const insert=t=>document.execCommand("insertText",false,t);
+function editorKeys(e){
+  const el=e.target;
+  if(e.isComposing)return;
+  if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runCode(e.shiftKey?"submit":"run");return}
+  const before=el.value.slice(0,el.selectionStart),line=before.slice(before.lastIndexOf("\n")+1);
+  if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();insert("    ")}
+  else if(e.key==="Enter"){e.preventDefault();insert("\n"+line.match(/^ */)[0]+(line.trimEnd().endsWith("{")?"    ":""))}
+  else if(e.key==="}"&&/^ {4,}$/.test(line)&&el.selectionStart===el.selectionEnd){e.preventDefault();el.selectionStart-=4;insert("}")}
+}
+
+function problemPane(){
+  const v=view;
+  return h("section",{id:"problem"},
+    h("h2",null,v.title),h("div",{class:"dim"},v.stage+"단계 · "+S.stages[v.stage-1]+(v.round>1?" · 다시 풀기":"")),
+    h("p",null,v.desc),h("h3",null,"입력"),h("p",null,v.input),h("h3",null,"출력"),h("p",null,v.output),
+    v.ex.map(([i,o],n)=>h("div",{class:"io"},h("div",null,h("h3",null,"예제 입력 "+(n+1)),h("pre",null,i)),h("div",null,h("h3",null,"예제 출력 "+(n+1)),h("pre",null,o)))),
+    h("div",{class:"row"},
+      h("button",{id:"hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("hint",{id:v.id});redraw()})},`힌트 ${v.hints.length}/${v.hintTotal}`),
+      h("button",{id:"review",onclick:review},"내 코드 봐줘"),
+      v.done?null:h("button",{id:"giveup",onclick:()=>{if(confirm("포기하면 정답이 열리고 3일 뒤에 다시 낸다. 포기할까?"))act(async()=>{view=await api("giveup",{id:v.id});await refresh()})}},"포기하고 정답 보기")),
+    v.hints.map((t,i)=>h("div",{class:"hint"},h("b",null,["문제 다시 말하기","입력 크기와 시간","자료구조","풀이 순서"][i]+" · "),t)),
+    h("div",{id:"coach"},v.coach?h("div",{class:"hint"},h("p",null,v.coach)):null),
+    v.solution?h("details",{open:v.gaveUp},h("summary",null,"정답 코드"),h("pre",null,v.solution)):null);
+}
+
+function workPane(){
+  const code=h("textarea",{id:"code",spellcheck:false,value:store.get(draftKey(),TEMPLATE),onkeydown:editorKeys,oninput:e=>store.set(draftKey(),e.target.value)});
+  return h("section",{class:"work"},code,
+    h("div",{class:"row"},
+      h("button",{id:"run",onclick:()=>runCode("run")},"실행 (Ctrl+Enter)"),
+      h("button",{id:"submit",class:"pri",onclick:()=>runCode("submit")},"제출 (Ctrl+Shift+Enter)"),
+      h("button",{onclick:()=>{if(confirm("지금 코드를 지우고 처음 틀로 돌릴까?")){store.set(draftKey(),TEMPLATE);code.value=TEMPLATE}}},"처음 틀로")),
+    h("details",null,h("summary",{class:"dim"},"직접 입력 넣어 보기 (비우면 예제로 실행)"),h("textarea",{id:"custom",rows:3,spellcheck:false})),
+    h("div",{id:"result","aria-live":"polite"}));
+}
+
+let lastResult="";
+function showResult(r,mode){
+  const box=$("#result"),head=h("p",{class:r.verdict==="ok"?"ok":"bad"});
+  const kids=[head];
+  if(r.verdict==="compile"){head.textContent=VERDICT.compile;kids.push(h("pre",null,r.errors))}
+  else if(mode==="submit"){
+    head.textContent=r.verdict==="ok"?`정답. 테스트 ${r.total}개 모두 통과`:`${VERDICT[r.verdict]} · 테스트 ${r.total}개 중 ${r.failed}번에서`;
+    if(r.err)kids.push(h("pre",null,r.err));
+  }else{
+    head.textContent=r.verdict==="ok"?"실행 통과 (숨은 테스트는 제출로 확인)":VERDICT[r.verdict];
+    r.results.forEach((x,i)=>kids.push(h("h3",null,`${i+1}) ${VERDICT[x.verdict]}`),
+      h("pre",null,"입력\n"+x.input+(x.expected===undefined?"":"\n\n기대\n"+x.expected)+"\n\n내 출력\n"+x.out+(x.err?"\n\n오류\n"+x.err:""))));
+  }
+  lastResult=kids.map(k=>k.textContent).join("\n");
+  box.replaceChildren(...kids);
+}
+
+/* 같은 일이 두 번 눌리지 않게 하나씩. 오류는 결과 칸에 보여 준다 */
+async function act(fn){
+  if(busy)return;
+  busy=true;
+  try{await fn()}
+  catch(e){const box=$("#result")||$("#cs-result");box&&box.replaceChildren(h("p",{class:"bad"},e.message))}
+  finally{busy=false}
+}
+function runCode(mode){
+  act(async()=>{
+    $("#result").replaceChildren(h("p",{class:"dim"},"컴파일하고 실행하는 중…"));
+    const id=view.id,r=await api("run",{id,mode,code:$("#code").value,input:mode==="run"?$("#custom").value:""});
+    if(view.id!==id)return;
+    showResult(r,mode);
+    if(mode==="submit"&&r.verdict==="ok"){const next=await api("problem",{id});Object.assign(view,next);await refresh()}
+  });
+}
+function review(){
+  act(async()=>{
+    const id=view.id;
+    $("#coach").replaceChildren(h("p",{class:"dim"},"Claude 가 코드를 읽는 중…"));
+    try{
+      const r=await api("review",{id,code:$("#code").value,last:lastResult});
+      if(view.id===id){view.coach=r.text;$("#coach").replaceChildren(h("div",{class:"hint"},h("p",null,r.text)))}
+    }catch(e){$("#coach").replaceChildren(h("p",{class:"bad"},e.message))}
+  });
+}
+
+function csPane(){
+  const v=view,key="answer:"+v.id+":"+v.round;
+  const ans=h("textarea",{id:"answer",value:store.get(key,""),placeholder:"면접에서 말하듯 내 말로 먼저 적는다",oninput:e=>store.set(key,e.target.value)});
+  const send=name=>act(async()=>{
+    if(ans.value.trim().length<2){$("#cs-result").replaceChildren(h("p",{class:"bad"},"먼저 답을 적는다. 모르면 아는 낱말이라도 적는다."));return}
+    if(name==="cs/grade")$("#cs-result").replaceChildren(h("p",{class:"dim"},"Claude 가 채점하는 중…"));
+    const id=v.id,next=await api(name,{id,text:ans.value});
+    if(view.id===id){view=next;redraw()}
+  });
+  return h("section",{id:"cs-pane"},
+    h("div",{class:"dim"},v.topic+(v.round>1?" · 복습":"")),h("h2",null,v.q),
+    v.hints.map((t,i)=>h("div",{class:"hint"},`힌트 ${i+1} · ${t}`)),ans,
+    h("div",{class:"row"},
+      h("button",{id:"cs-hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("cs/hint",{id:v.id});redraw()})},`힌트 ${v.hints.length}/${v.hintTotal}`),
+      h("button",{id:"cs-grade",class:"pri",onclick:()=>send("cs/grade")},"채점받기"),
+      h("button",{id:"cs-reveal",onclick:()=>send("cs/reveal")},"모범 답만 보기")),
+    h("div",{id:"cs-result","aria-live":"polite"},
+      v.review?h("div",{class:"hint"},h("p",null,v.review)):null,
+      v.answer?[h("h3",null,"모범 답"),h("p",null,v.answer),
+        v.done?h("p",{class:v.ok?"ok":"bad"},v.ok?"맞음으로 적었다":"틀림으로 적었다. 1·3·7일 뒤에 다시 묻는다"):
+        h("div",{class:"row"},h("span",{class:"dim"},"내 답은"),
+          h("button",{id:"mark-ok",onclick:()=>mark(true)},"맞았다"),
+          h("button",{id:"mark-no",onclick:()=>mark(false)},"틀렸거나 빠진 게 있다"))]:null));
+}
+function mark(ok){act(async()=>{const review=view.review;view={...await api("cs/mark",{id:view.id,ok}),review};await refresh()})}
+
+/* 다시 그려도 적던 글과 실행 결과는 남긴다 */
+function redraw(){
+  header();
+  const keep={custom:$("#custom")?.value,result:$("#result")?[...$("#result").childNodes]:[],id:$("#main").dataset.id,nav:$("#nav")?.scrollTop||0};
+  const main=$("#main");
+  main.className=tab==="cs"?"cs":"";
+  main.replaceChildren(sideList(),...(view?(tab==="cs"?[csPane()]:[problemPane(),workPane()]):[h("section",null,h("p",{class:"dim"},"왼쪽에서 문제를 고른다."))]));
+  main.dataset.id=view?.id||"";
+  if(view&&keep.id===view.id&&tab==="code"){$("#custom").value=keep.custom||"";$("#result").replaceChildren(...keep.result)}
+  $("#nav").scrollTop=keep.nav;
+}
+async function open(id){
+  if(busy)return;
+  cur[tab]=id;lastResult="";
+  view=await api(tab==="cs"?"cs/get":"problem",{id});
+  redraw();
+}
+async function refresh(){S=await api("state");redraw()}
+async function go(t){
+  if(busy)return;
+  tab=t;store.set("tab",t);view=null;
+  S=await api("state");
+  const list=t==="cs"?S.cs.today:S.today;
+  const id=cur[t]||(list.find(q=>!q.done)||list[0])?.id;
+  if(id)await open(id);else redraw();
+}
+$("#tab-code").addEventListener("click",()=>go("code"));
+$("#tab-cs").addEventListener("click",()=>go("cs"));
+$("#per").addEventListener("change",async e=>{S=await api("settings",{[tab==="cs"?"csPerDay":"perDay"]:+e.target.value});redraw()});
+go(tab).catch(e=>$("#main").replaceChildren(h("section",null,h("p",{class:"bad"},e.message))));
+</script>
+</body>
+</html>

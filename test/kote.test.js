@@ -1,0 +1,116 @@
+// 코테·CS 연습 도우미 점검: node test/kote.test.js
+// 컴파일까지 보는 점검은 node tools/kote/check.js
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'kote-test-'));
+process.env.KOTE_DATA = data;
+const core = require('../tools/kote/core.js');
+const { PROBLEMS } = require('../tools/kote/problems.js');
+const { CS } = require('../tools/kote/cs.js');
+const { createServer, judge } = require('../tools/kote/server.js');
+
+// 문제·질문 묶음
+assert.ok(PROBLEMS.length >= 30 && CS.length >= 60);
+for (const list of [PROBLEMS, CS]) assert.strictEqual(new Set(list.map(q => q.id)).size, list.length, 'id 가 겹치지 않는다');
+assert.ok(PROBLEMS.every(q => q.hints.length === 4 && q.ex.length && q.tests.length));
+
+// 진행 규칙: 힌트 없이 3번 이어 풀면 다음 단계
+let s = core.fresh();
+assert.strictEqual(core.today(s, PROBLEMS, '2026-01-01').length, 5);
+for (const id of s.day.ids.slice(0, 3)) core.finish(s, PROBLEMS.find(q => q.id === id), '2026-01-01', false);
+assert.strictEqual(s.level, 2);
+// 끝낸 문제를 다시 내도 그대로다
+core.finish(s, PROBLEMS[0], '2026-01-02', true);
+assert.strictEqual(s.p[PROBLEMS[0].id].due, '');
+
+// 힌트를 많이 보면 3일 뒤, 다시 깨끗이 풀면 7일 뒤, 그 다음은 끝
+s = core.fresh();
+const q = PROBLEMS[0];
+core.rec(s, q.id).hints = 2;
+core.finish(s, q, '2026-01-01', false);
+assert.strictEqual(s.p[q.id].due, '2026-01-04');
+assert.ok(core.today(s, PROBLEMS, '2026-01-04').includes(q.id));
+assert.strictEqual(s.p[q.id].hints, 0);
+core.finish(s, q, '2026-01-04', false);
+assert.strictEqual(s.p[q.id].due, '2026-01-11');
+core.today(s, PROBLEMS, '2026-01-11');
+core.finish(s, q, '2026-01-11', false);
+assert.strictEqual(s.p[q.id].due, '');
+assert.strictEqual(core.perDay(1), 3);
+assert.strictEqual(core.perDay(99), 10);
+
+// CS: 틀리면 1일, 3일, 7일
+const k = core.freshCs();
+const days = ['2026-01-01', '2026-01-02', '2026-01-05', '2026-01-12'];
+const due = days.map((d, i) => {
+  core.today(k, CS, d);
+  core.csFinish(k, CS[0].id, d, i > 0);
+  return k.p[CS[0].id].due;
+});
+assert.deepStrictEqual(due, ['2026-01-02', '2026-01-05', '2026-01-12', '']);
+
+// 채점
+assert.strictEqual(judge({ code: 0, out: '1 \r\n2\r\n\r\n', why: '' }, '1\n2'), 'ok');
+assert.strictEqual(judge({ code: 0, out: '3', why: '' }, '4'), 'wrong');
+assert.strictEqual(judge({ code: 1, out: '', why: 'time' }, '4'), 'time');
+assert.strictEqual(judge({ code: 1, out: '', why: '' }, '4'), 'runtime');
+
+// 서버: 다른 사이트가 부르지 못한다. 정답과 모범 답은 때가 되기 전에 안 나온다
+const server = createServer().listen(0, '127.0.0.1', async () => {
+  const port = server.address().port, self = `127.0.0.1:${port}`;
+  const call = (method, url, headers, body) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: url, headers }, res => {
+      let text = '';
+      res.setEncoding('utf8').on('data', d => { text += d; }).on('end', () => resolve({ status: res.statusCode, text }));
+    });
+    req.on('error', reject).end(body);
+  });
+  const api = (name, body, extra = {}) => call('POST', '/api/' + name,
+    { host: self, origin: 'http://' + self, 'content-type': 'application/json', ...extra }, JSON.stringify(body));
+  try {
+    const page = await call('GET', '/', { host: self });
+    assert.strictEqual(page.status, 200);
+    assert.ok(page.text.includes(':root[data-theme="dark"]'), 'desk 색 토큰을 가져온다');
+    assert.strictEqual((await call('GET', '/', { host: 'evil.example:' + port })).status, 403);
+    assert.strictEqual((await api('state', {}, { origin: 'https://evil.example' })).status, 403);
+    assert.strictEqual((await api('state', {}, { 'content-type': 'text/plain' })).status, 403);
+    assert.strictEqual((await call('POST', '/api/run', { host: self, 'content-type': 'application/json' }, '{}')).status, 403);
+    assert.strictEqual((await api('constructor', {})).status, 404);
+
+    const state = JSON.parse((await api('state', {})).text);
+    assert.strictEqual(state.today.length, 5);
+    assert.strictEqual(state.cs.today.length, 10);
+    const id = state.today[0].id;
+    let view = JSON.parse((await api('problem', { id })).text);
+    assert.strictEqual(view.solution, null);
+    assert.strictEqual(view.hints.length, 0);
+    assert.strictEqual(view.tests, undefined);
+    view = JSON.parse((await api('hint', { id })).text);
+    assert.strictEqual(view.hints.length, 1);
+    view = JSON.parse((await api('giveup', { id })).text);
+    assert.ok(view.solution.includes('class Program'));
+
+    const csId = state.cs.today[0].id;
+    assert.strictEqual(JSON.parse((await api('cs/get', { id: csId })).text).answer, null);
+    assert.strictEqual((await api('cs/reveal', { id: csId, text: ' ' })).status, 400);
+    assert.strictEqual((await api('cs/mark', { id: csId, ok: true })).status, 400);
+    assert.ok(JSON.parse((await api('cs/reveal', { id: csId, text: '내 답' })).text).answer);
+
+    // 깨진 기록 파일은 덮어쓰지 않는다
+    const file = path.join(data, '기록.json');
+    fs.writeFileSync(file, '{깨짐');
+    assert.strictEqual((await api('state', {})).status, 500);
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), '{깨짐');
+    console.log('kote 점검 통과');
+  } catch (e) {
+    console.error(e);
+    process.exitCode = 1;
+  } finally {
+    server.close();
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});
