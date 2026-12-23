@@ -4,8 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>desk</title>
-<meta name="theme-color" content="#fbfbf9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbf9">
+<script>
+// 화면 테마: 시스템(기본)·라이트·다크. 처음 그리기 전에 정해 깜빡이지 않게 한다
+(()=>{const mq=matchMedia("(prefers-color-scheme: dark)");let t="system";
+try{t=JSON.parse(localStorage.getItem("desk:theme"))||t}catch{}
+const apply=()=>{const d=t==="dark"||t!=="light"&&mq.matches;document.documentElement.dataset.theme=d?"dark":"light";document.querySelector('meta[name="theme-color"]').content=d?"#131417":"#fbfbf9"};
+window.deskTheme={get:()=>t,set(v){t=v;try{localStorage.setItem("desk:theme",JSON.stringify(v))}catch{}apply()}};
+mq.addEventListener("change",apply);apply()})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="데스크">
@@ -30,7 +37,7 @@
   --num:"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Noto Sans KR","Segoe UI",sans-serif;
   --r:10px; --gap:28px;
 }
-@media (prefers-color-scheme:dark){:root{
+:root[data-theme="dark"]{
   color-scheme:dark;
   --ov:255,255,255; --wall:#131417; --win:#131417; --side:#191a1e; --pop:#222328; --sunk:rgba(255,255,255,.028);
   --card:rgba(255,255,255,.04); --card-2:rgba(255,255,255,.07); --fill:rgba(255,255,255,.09); --fill-2:rgba(255,255,255,.15); --line:rgba(255,255,255,.1);
@@ -38,7 +45,7 @@
   --blue:#8ea6ff; --on-blue:#11163a; --blue-soft:rgba(142,166,255,.14);
   --green:#7fc49a; --orange:#dcae66; --red:#ff8a7a; --purple:#b3a4e8; --pink:#e29ab3;
   --yellow:#d3b866; --teal:#86bfcf; --indigo:#a5a1ee; --mint:#86c9be; --brown:#c4a07a; --gray:#9a9da6;
-}}
+}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--wall);color:var(--fg);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased;letter-spacing:-.005em;overflow:hidden}
@@ -63,6 +70,8 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .side-foot{padding:8px 0 10px;display:grid;justify-items:center;gap:2px}
 .side-foot a{display:grid;place-items:center;min-width:56px;height:24px;white-space:nowrap;border-radius:7px;color:var(--fg3);font-size:10.5px;text-decoration:none}
 .side-foot a:hover{background:var(--fill);color:var(--fg)}
+.theme-sel{border:0;border-radius:7px;background:var(--fill);color:var(--fg2);font-size:11px;padding:3px 2px;max-width:64px}
+.theme-row{display:none}
 .sync{display:grid;justify-items:center;gap:2px;color:var(--fg3)}
 .sync>span:not(.led){display:none}
 .sync button{border:0;background:transparent;color:var(--fg2);width:32px;height:28px;border-radius:7px;display:grid;place-items:center}
@@ -699,6 +708,8 @@ a.mdl{text-decoration:none;cursor:pointer}a.mdl:hover{text-decoration:underline}
   .app{inset:0;border-radius:0;border:0;grid-template-columns:minmax(0,1fr)}
   .side{position:fixed;left:0;right:0;bottom:0;z-index:20;border-right:0;border-top:1px solid var(--line);padding:0}
   .side .brand,.side .nav,.side .side-foot{display:none}
+  .theme-row{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-bottom:10px;font-size:12.5px;color:var(--fg2)}
+  .theme-row .theme-sel{max-width:none;font-size:13px;padding:6px 8px}
   .mob-sync{display:flex;align-items:center;justify-content:center;gap:2px;width:auto;min-width:32px;font-size:11px}
   .mob-sync.busy{color:var(--fg)}.mob-sync.bad{color:var(--red)}
   /* 업무 줄 끝 단추를 제목 아래로 내려, 긴 제목이 좁은 칸에서 여러 줄로 접히지 않게 */
@@ -742,6 +753,7 @@ a.mdl{text-decoration:none;cursor:pointer}a.mdl:hover{text-decoration:underline}
       <a href="https://calendar.google.com" target="_blank" rel="noopener" title="구글 캘린더">달력</a>
       <a href="https://mail.google.com" target="_blank" rel="noopener" title="Gmail">메일</a>
       <a href="https://drive.google.com" target="_blank" rel="noopener" title="구글 드라이브">드라이브</a>
+      <div id="theme-foot"></div>
       <div class="sync" id="sync"></div>
     </div>
     <div class="tabbar" id="tabbar"></div>
@@ -1589,7 +1601,7 @@ function openPalette(){S.palette={q:"",i:0};render();setTimeout(()=>{const el=$(
 function paletteItems(q){
   const L=q.trim().toLowerCase(),out=[];
   const cmds=[["새 업무",()=>{S.view="today";S.qmode="task";render();setTimeout(()=>$("#q-main")&&$("#q-main").focus(),0)}],["새 메모",()=>{S.view="today";S.qmode="memo";render();setTimeout(()=>$("#q-main")&&$("#q-main").focus(),0)}],
-    ["옵시디언 새로고침",()=>refresh()],["이 기기 잠그기",askLock],...VIEWS.map(([k,n])=>[`${n} 화면으로`,()=>{S.view=k;render()}])];
+    ["옵시디언 새로고침",()=>refresh()],["이 기기 잠그기",askLock],...THEMES.map(([v,n])=>[`테마: ${n}`,()=>deskTheme.set(v)]),...VIEWS.map(([k,n])=>[`${n} 화면으로`,()=>{S.view=k;render()}])];
   cmds.forEach(([n,fn])=>{if(!L||n.toLowerCase().includes(L))out.push({n,sub:"명령",fn})});
   if(L&&S.data){
     S.data.tasks.filter(t=>(t.t+" "+(t.detail||"")).toLowerCase().includes(L)).slice(0,12).forEach(t=>out.push({n:t.t,sub:(isDone(t)?"완료 · ":"")+(t.d?fmtMD(dOf(t.d)):"업무"),fn:()=>openSheet("tasks",t.id)}));
@@ -2707,6 +2719,8 @@ function goGroup(g){
   S.view=groupOf(S.view)!==G&&shown.includes(last)?last:shown[0]||G[3][0];
   ls.set("desk:view",S.view);S.sel=null;render();$("#scroll").scrollTop=0;
 }
+const THEMES=[["system","시스템"],["light","라이트"],["dark","다크"]];
+const themeSel=()=>h("select",{class:"theme-sel","aria-label":"화면 테마",title:"화면 테마",onchange:e=>{deskTheme.set(e.target.value);render()}},THEMES.map(([v,n])=>{const o=h("option",{value:v},n);o.selected=deskTheme.get()===v;return o}));
 function navCounts(){if(!S.data)return{};const today=TODAY(),open=S.data.tasks.filter(t=>!isDone(t));
   return{today:open.filter(t=>t.d&&dOf(t.d)<=today).length,work:open.length,life:(S.data.habits||[]).filter(x=>x.on!==false&&!hDates(x).includes(today)).length||"",job:(S.data.jobs||[]).filter(j=>!["합격","불합격","보류"].includes(j.st)).length||""}}
 /* ═════════ desk: 움직임 — 화면을 통째로 다시 그려도 위치가 이어지게 한다(FLIP: 처음과 끝 위치를 재서 그 사이를 움직임으로 메운다) ═════════ */
@@ -2767,6 +2781,7 @@ function render(){
   const groupBtn=([g,n,icn],i)=>h("button",{"aria-current":G[0]===g?"page":null,title:`${n} (${i+1})`,onclick:()=>goGroup(g)},ic(icn),n,g==="today"&&cnt.today?h("span",{class:"c","aria-label":`밀림과 오늘 ${cnt.today}건`},cnt.today):null);
   fill($("#nav"),GROUPS.map(groupBtn));
   fill($("#tabbar"),GROUPS.map(groupBtn));
+  fill($("#theme-foot"),themeSel());
   const V=VIEWS.find(v=>v[0]===S.view)||VIEWS[0];
   $("#app").classList.toggle("focus",!!S.focus);
   fill($("#brand"),h("img",{src:"icon.svg",alt:"desk"}));
@@ -2785,7 +2800,8 @@ function render(){
   S.enter=S._pv!==S.view;S._pv=S.view;
   const views={today:viewToday,work:viewWork,mail:viewMail,life:viewLife,att:viewAtt,pf:viewPf,job:viewJob,lib:viewLib,pics:viewPics,docs:viewDocs};
   let content;try{content=(views[S.view]||viewToday)()}catch(e){console.error(e);content=h("div",{class:"banner"},"이 화면을 그리는 중 문제가 생겼습니다: "+e.message)}
-  fill($("#page"),...[connBanner(),...[].concat(content)].filter(Boolean));
+  // 좁은 화면에는 왼쪽 줄이 없어 더보기 화면 위에 테마 고르기를 둔다
+  fill($("#page"),...[G[0]==="more"?h("label",{class:"theme-row"},"화면 테마",themeSel()):null,connBanner(),...[].concat(content)].filter(Boolean));
   if(S.view==="pf")pfdPlace();
   if(S.data){pfdPrefetch();arcAutoAll()}
   if(S.help&&S.help.v!==S.view)S.help=null;
