@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>코테 · CS · 면접 연습</title>
+<title>코테 · 문법 · CS · 면접 연습</title>
 <style>
 /*TOKENS*/
 :root{--tk-kw:#7b3fbf;--tk-str:#a0522d;--tk-num:#1c6fb8;--tk-com:#6a8a5a;--tk-type:#0f7b7b;--tk-fn:#8a6100}
@@ -78,6 +78,16 @@ body.list main.code>nav{display:block}
 #list{display:none}
 body.code-tab #list{display:block}
 
+/* 문법: 코테와 같은 배치를 쓰고, 한 장 요약만 따로 */
+.pick button[aria-current]{background:var(--blue-soft);color:var(--blue);font-weight:600}
+main.sheet{display:block;overflow:auto;padding:14px 18px}
+main.sheet>nav{display:none}
+body.list main.sheet>nav{display:block;position:absolute;inset:0 auto 0 0;width:260px;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.sheets{columns:380px;column-gap:14px}
+.sheets article{break-inside:avoid;margin:0 0 12px}
+.sheets h3{margin:0 0 4px}
+.sheets pre{max-height:none;margin:0}
+
 /* CS · 면접 */
 main.talk{display:grid;grid-template-columns:300px minmax(0,1fr)}
 main.talk>section{overflow:auto;padding:16px 22px;min-height:0;max-width:860px}
@@ -91,6 +101,7 @@ main.talk>section{overflow:auto;padding:16px 22px;min-height:0;max-width:860px}
   <button id="list" aria-expanded="false">☰ 문제 목록</button>
   <div class="tabs">
     <button id="tab-code">코테</button>
+    <button id="tab-gr">문법</button>
     <button id="tab-cs">CS</button>
     <button id="tab-iv">면접</button>
   </div>
@@ -144,32 +155,37 @@ async function api(name,body={}){
   return data;
 }
 
-let S=null,tab=store.get("tab","code"),cur={code:null,cs:null},view=null,busy=false;
+let S=null,tab=store.get("tab","code"),cur={code:null,gr:null,cs:null,iv:null},view=null,busy=false;
 const VERDICT={ok:"통과",wrong:"오답",time:"시간 초과 (3초)",runtime:"실행 중 오류",output:"출력이 너무 많다",compile:"컴파일 오류"};
 
 // 함수형으로 바뀌기 전의 초안(전체 프로그램)은 불러오지 않게 이름을 나눈다
-const draftKey=()=>"fn:"+view.id+":"+view.round;
+const task=()=>view.tasks[view.sel];   // 문법: sel 은 "ex"(예제) 또는 문제 번호
+const draftKey=()=>tab!=="gr"?"fn:"+view.id+":"+view.round:"gr:"+(view.sel==="ex"?view.id+":ex":task().id+":"+view.round);
+const seed=()=>tab!=="gr"?view.template:view.sel==="ex"?view.example:task().template;
 
 function sideList(){
-  const talk=tab!=="code",data=talk?S[tab]:S;
+  const talk=tab==="cs"||tab==="iv",data=tab==="code"?S:S[tab];
+  const mark=q=>q.done?(tab==="code"?(q.gaveUp?"– ":"✓ "):(q.ok?"✓ ":"✗ ")):"○ ";
   const item=q=>h("button",{"aria-current":cur[tab]===q.id?"true":null,onclick:()=>{document.body.classList.remove("list");open(q.id)}},
-    (q.done?(talk?(q.ok?"✓ ":"✗ "):(q.gaveUp?"– ":"✓ ")):"○ ")+(talk?q.q:q.title),
+    mark(q)+(tab==="code"?q.title:q.q),
     talk?h("div",{class:"meta"},q.topic+(q.round>1?" · 복습":"")):q.round>1?h("span",{class:"meta"}," 복습"):null);
-  const groups=talk?[...new Set(data.all.map(q=>q.topic))].map(t=>[t,data.all.filter(q=>q.topic===t)]):S.stages.map((n,i)=>[(i+1)+". "+n,data.all.filter(q=>q.stage===i+1)]);
-  return h("nav",{id:"nav"},h("h3",null,"오늘 "+data.today.filter(q=>q.done).length+" / "+data.today.length),data.today.map(item),
-    h("button",{class:"dim",onclick:async()=>{const r=await api("more",{[tab]:talk});await refresh();if(r.id)open(r.id)}},"+ 하나 더 받기"),
+  const groups=tab!=="code"?[...new Set(data.all.map(q=>q.topic))].map(t=>[t,data.all.filter(q=>q.topic===t)]):S.stages.map((n,i)=>[(i+1)+". "+n,data.all.filter(q=>q.stage===i+1)]);
+  return h("nav",{id:"nav"},tab==="gr"?h("button",{id:"sheet",onclick:openSheet},"▤ 한 장 요약"):null,h("h3",null,"오늘 "+data.today.filter(q=>q.done).length+" / "+data.today.length),data.today.map(item),
+    h("button",{class:"dim",onclick:async()=>{const r=await api("more",{[tab]:true});await refresh();if(r.id)open(r.id)}},"+ 하나 더 받기"),
     groups.map(([n,list])=>h("details",{id:"g-"+n,open:openGroups.has(n),ontoggle:e=>e.target.open?openGroups.add(n):openGroups.delete(n)},h("summary",null,n),list.map(item))));
 }
 const openGroups=new Set();
 
 function header(){
-  for(const t of ["code","cs","iv"])$("#tab-"+t).toggleAttribute("aria-current",tab===t);
-  document.body.classList.toggle("code-tab",tab==="code");
+  for(const t of ["code","gr","cs","iv"])$("#tab-"+t).toggleAttribute("aria-current",tab===t);
+  document.body.classList.toggle("code-tab",tab==="code"||tab==="gr");
+  $("#list").textContent=tab==="gr"?"☰ 단원 목록":"☰ 문제 목록";
   $("#list").setAttribute("aria-expanded",document.body.classList.contains("list"));
-  const per=$("#per"),[min,max,now]=tab==="cs"?[5,20,S.cs.perDay]:tab==="iv"?[3,10,S.iv.perDay]:[3,10,S.perDay];
+  const per=$("#per"),[min,max,now]=tab==="cs"?[5,20,S.cs.perDay]:tab==="iv"?[3,10,S.iv.perDay]:tab==="gr"?[1,5,S.gr.perDay]:[3,10,S.perDay];
   per.replaceChildren(...Array.from({length:max-min+1},(_,i)=>h("option",{value:min+i},(min+i)+"개")));
   per.value=now;
-  $("#progress").textContent=tab==="cs"?"답을 먼저 적어야 모범 답이 열린다":tab==="iv"?"말하듯 먼저 답하면 피드백과 답 뼈대가 열린다"
+  $("#progress").textContent=tab==="gr"?(view?.title?"문법 › "+view.title+" · ":"")+"오늘 "+S.gr.today.filter(q=>q.done).length+" / "+S.gr.today.length+" · 틀린 단원은 1·3·7일 뒤 다시"
+    :tab==="cs"?"답을 먼저 적어야 모범 답이 열린다":tab==="iv"?"말하듯 먼저 답하면 피드백과 답 뼈대가 열린다"
     :(view?`코딩테스트 연습 › ${S.stages[view.stage-1]} › ${view.title} · `:"")+`지금 ${S.level}단계 · 연속 ${S.streak}/${S.streakNeed}`;
 }
 
@@ -239,14 +255,15 @@ function problemPane(){
       v.ex.map(([args,out])=>h("tr",null,args.map(a=>h("td",null,cell(a))),h("td",null,cell(out))))),
     v.hints.map((t,i)=>h("div",{class:"hint"},h("b",null,HINT_NAMES[i]+" · "),t)),
     h("div",{id:"coach"},v.coach?h("div",{class:"hint"},h("p",null,v.coach)):null),
+    v.grammar.length?h("div",{class:"row"},h("span",{class:"dim"},"관련 문법"),v.grammar.map(u=>h("button",{class:"unit-link",onclick:()=>{cur.gr=u.id;go("gr")}},u.title))):null,
     v.solution?h("details",{open:v.gaveUp},h("summary",null,"정답 코드"),h("pre",null,v.solution)):null);
 }
 
 function workPane(){
-  const code=h("textarea",{id:"code",spellcheck:false,wrap:"off","aria-label":"Solution.cs",value:store.get(draftKey(),view.template),
+  const code=h("textarea",{id:"code",spellcheck:false,wrap:"off","aria-label":"Solution.cs",value:store.get(draftKey(),seed()),
     onkeydown:editorKeys,onscroll:follow,oninput:e=>{store.set(draftKey(),e.target.value);paint()}});
   const right=h("div",{class:"right"},
-    h("div",{class:"edit"},h("div",{class:"bar"},"Solution.cs"),
+    h("div",{class:"edit"},h("div",{class:"bar"},tab==="gr"&&view.sel==="ex"?"Example.cs · 고쳐서 돌려 봐도 된다":"Solution.cs"),
       h("div",{class:"editor"},h("div",{class:"gutter","aria-hidden":"true"},h("pre",{id:"lines"})),
         h("div",{class:"code-box"},h("pre",{id:"hl","aria-hidden":"true"}),code))),
     splitter("h","top",()=>right),
@@ -275,9 +292,46 @@ function footerBar(){
     h("button",{id:"review",onclick:review},"내 코드 봐줘"),
     v.done?null:h("button",{id:"giveup",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 정답이 열리고 3일 뒤 다시"))act(async()=>{view=await api("giveup",{id:v.id});await refresh()})}},"포기하고 정답 보기"),
     h("span",{class:"sp"}),
-    h("button",{id:"reset",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 지금 코드를 지운다")){store.set(draftKey(),view.template);$("#code").value=view.template;paint()}}},"초기화"),
+    h("button",{id:"reset",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 지금 코드를 지운다"))resetCode()}},"초기화"),
     h("button",{id:"run",title:"Ctrl+Enter",onclick:()=>runCode("run")},"코드 실행"),
     h("button",{id:"submit",class:"pri",title:"Ctrl+Shift+Enter",onclick:()=>runCode("submit")},"제출 후 채점하기"));
+}
+
+function resetCode(){store.set(draftKey(),seed());$("#code").value=seed();paint()}
+
+/* 문법: 왼쪽 설명, 오른쪽에서 예제를 돌리고 문제를 친다 */
+function unitPane(){
+  const v=view,at=sel=>()=>{v.sel=sel;lastResult="";redraw()};
+  const x=v.sel==="ex"?null:task();
+  return h("section",{id:"problem"},
+    h("h2",null,v.title),h("div",{class:"dim"},v.topic+(v.round>1?" · 복습":"")+(v.due?" · 다음 복습 "+v.due:"")),
+    h("p",null,v.explain),
+    h("div",{class:"row pick"},h("button",{id:"pick-ex","aria-current":x?null:"true",onclick:at("ex")},"예제"),
+      v.tasks.map((t,i)=>h("button",{id:"pick-"+i,"aria-current":v.sel===i?"true":null,onclick:at(i)},(t.passed?"✓ ":"")+"문제 "+(i+1)))),
+    x?[h("h3",null,"문제 "+(v.sel+1)),h("p",null,x.q),h("p",{class:"dim"},"___ 자리를 채우고 실행한다 (Ctrl+Enter)."),
+      h("table",null,h("tr",null,x.params.map(([,n])=>h("th",null,n)),h("th",null,"return")),
+        x.cases.map(([args,out])=>h("tr",null,args.map(a=>h("td",null,cell(a))),h("td",null,cell(out))))),
+      x.solution?h("details",{open:!x.passed},h("summary",null,"정답 코드"),h("pre",null,x.solution)):null]:null,
+    h("h3",null,"자주 틀리는 점"),h("ul",null,v.pitfalls.map(t=>h("li",null,t))),
+    h("h3",null,"요약"),h("pre",null,v.sheet));
+}
+function unitFooter(){
+  const v=view,x=v.sel==="ex"?null:task();
+  const next=v.sel==="ex"?0:v.sel+1;
+  return h("footer",null,
+    x&&!x.solution?h("button",{id:"answer-open",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 정답이 열리고 복습 대상이 된다"))act(async()=>{Object.assign(view,await api("gr/answer",{id:v.id,task:x.id}));await refresh()})}},"정답 보기"):null,
+    h("span",{class:"sp"}),
+    h("button",{id:"reset",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 지금 코드를 지운다"))resetCode()}},"초기화"),
+    next<v.tasks.length?h("button",{id:"next",onclick:()=>{v.sel=next;lastResult="";redraw()}},"다음 문제"):null,
+    h("button",{id:"run",class:"pri",title:"Ctrl+Enter",onclick:()=>runCode("run")},x?"실행하고 채점":"예제 실행"));
+}
+async function openSheet(){
+  if(busy)return;
+  const {units}=await api("gr/sheet");
+  view=null;document.body.classList.remove("list");header();
+  const main=$("#main");main.className="sheet";main.dataset.id="";
+  main.replaceChildren(sideList(),h("h2",null,"C# 코테 문법 한 장"),
+    h("div",{class:"sheets"},units.map(u=>h("article",null,h("h3",null,h("button",{onclick:()=>{cur.gr=u.id;open(u.id)}},u.title)),h("pre",null,u.sheet)))));
 }
 
 let lastResult="";
@@ -295,7 +349,7 @@ function showResult(r,mode){
     kids.push(h("p",{class:r.verdict==="ok"?"ok":"bad"},`정확성: ${score} / 100.0 (${r.total}개 중 ${r.passed}개 통과)`));
   }else{
     r.results.forEach((x,i)=>{
-      const extra=i>=view.ex.length;
+      const extra=!!view.ex&&i>=view.ex.length;
       const said=x.verdict==="ok"?(x.expected===undefined?"실행했다. 결괏값 "+x.got:"통과")+usage(x)
         :x.verdict==="wrong"?`결괏값 ${x.got} 이 기댓값 ${x.expected} 과 다르다`+usage(x):VERDICT[x.verdict];
       kids.push(h("div",{class:"case"},h("div",null,h("b",null,`테스트 ${i+1}`+(extra?" (추가)":""))),
@@ -303,7 +357,7 @@ function showResult(r,mode){
         x.log?h("div",null,"출력 〉 "+x.log):null,
         h("div",{class:x.verdict==="ok"?"ok":"bad"},"실행 결과 〉 "+said),x.err?h("pre",null,x.err):null));
     });
-    kids.push(h("p",{class:r.verdict==="ok"?"ok":"bad"},`${r.total}개 중 ${r.passed}개 성공 (숨은 테스트는 제출로 확인)`));
+    kids.push(h("p",{class:r.verdict==="ok"?"ok":"bad"},`${r.total}개 중 ${r.passed}개 성공`+(view.ex?" (숨은 테스트는 제출로 확인)":"")));
   }
   lastResult=kids.map(k=>k.textContent).join("\n");
   box.replaceChildren(...kids);
@@ -318,7 +372,25 @@ async function act(fn){
   catch(e){const box=$("#result")||$("#cs-result");box&&box.replaceChildren(h("p",{class:"bad"},e.message))}
   finally{busy=false}
 }
+function showExample(r){
+  const kids=r.verdict==="compile"?[h("p",{class:"bad"},VERDICT.compile),h("pre",null,r.errors)]
+    :[r.verdict==="ok"?h("p",{class:"ok"},"실행했다. 출력:"):h("p",{class:"bad"},VERDICT[r.verdict]||r.verdict),h("pre",null,r.log||"(출력 없음)"),r.err?h("pre",null,r.err):null];
+  $("#result").replaceChildren(...kids.filter(Boolean));
+}
+function runUnit(){
+  act(async()=>{
+    $("#result").replaceChildren(h("p",{class:"dim"},"컴파일하고 실행하는 중…"));
+    const v=view,sel=v.sel,code=$("#code").value;
+    if(sel==="ex"){const r=await api("gr/example",{code});if(view===v&&v.sel===sel)showExample(r);return}
+    const r=await api("gr/run",{id:v.id,task:v.tasks[sel].id,code});
+    if(view!==v||v.sel!==sel)return;
+    showResult(r,"run");
+    Object.assign(v,r.unit);
+    await refresh();
+  });
+}
 function runCode(mode){
+  if(tab==="gr"){if(view?.tasks)runUnit();return}
   act(async()=>{
     $("#result").replaceChildren(h("p",{class:"dim"},"컴파일하고 실행하는 중…"));
     const id=view.id,r=await api("run",{id,mode,code:$("#code").value,custom:mode==="run"?customValue():null});
@@ -379,22 +451,22 @@ function mark(ok){act(async()=>{const review=view.review;view={...await api("cs/
 /* 다시 그려도 적던 글, 실행 결과, 추가한 케이스는 남긴다 */
 function redraw(){
   header();
-  const main=$("#main"),same=view&&main.dataset.id===view.id;
+  const main=$("#main"),key=view?view.id+(tab==="gr"?":"+view.sel:""):"",same=view&&main.dataset.id===key;
   const keep={
     custom:same&&$("#custom")?$("#custom"):null,
     result:same&&$("#result")?[...$("#result").childNodes]:null,
     time:same&&$("#timer")?$("#timer").textContent:"",
     nav:$("#nav")?.scrollTop||0};
   if(!same)stopClock();
-  const talk=tab!=="code";
+  const talk=tab==="cs"||tab==="iv",gr=tab==="gr";
   main.className=talk?"talk":"code";
   main.style.setProperty("--left",store.get("left",40)+"%");
   main.style.setProperty("--top",store.get("top",58)+"%");
-  const empty=h("section",{id:"problem"},h("p",{class:"dim"},talk?"왼쪽에서 질문을 고른다.":"문제 목록에서 문제를 고른다."));
-  main.replaceChildren(sideList(),...(!view?[empty]:talk?[csPane()]:[problemPane(),...workPane(),footerBar()]));
-  main.dataset.id=view?.id||"";
+  const empty=h("section",{id:"problem"},h("p",{class:"dim"},talk?"왼쪽에서 질문을 고른다.":gr?"☰ 에서 단원을 고른다.":"문제 목록에서 문제를 고른다."));
+  main.replaceChildren(sideList(),...(!view?[empty]:talk?[csPane()]:gr?[unitPane(),...workPane(),unitFooter()]:[problemPane(),...workPane(),footerBar()]));
+  main.dataset.id=key;
   if(view&&!talk){
-    $("#problem").append(keep.custom||customCase());
+    if(!gr)$("#problem").append(keep.custom||customCase());
     if(keep.result)$("#result").replaceChildren(...keep.result);
     paint();
   }
@@ -404,7 +476,8 @@ function redraw(){
 async function open(id){
   if(busy)return;
   cur[tab]=id;lastResult="";
-  view=await api(tab==="code"?"problem":"cs/get",{id,set:tab});
+  view=await api(tab==="code"?"problem":tab==="gr"?"gr/get":"cs/get",{id,set:tab});
+  if(tab==="gr"){const left=view.tasks.findIndex(t=>!t.passed);view.sel=view.tasks.some(t=>t.passed)&&left>=0?left:"ex"}
   redraw();
 }
 async function refresh(){S=await api("state");redraw()}
@@ -417,11 +490,12 @@ async function go(t){
   if(id)await open(id);else redraw();
 }
 $("#tab-code").addEventListener("click",()=>go("code"));
+$("#tab-gr").addEventListener("click",()=>go("gr"));
 $("#tab-cs").addEventListener("click",()=>go("cs"));
 $("#tab-iv").addEventListener("click",()=>go("iv"));
 $("#list").addEventListener("click",()=>{document.body.classList.toggle("list");header()});
 addEventListener("keydown",e=>{if(e.key==="Escape"){document.body.classList.remove("list");if(S)header()}});
-$("#per").addEventListener("change",async e=>{S=await api("settings",{[{code:"perDay",cs:"csPerDay",iv:"ivPerDay"}[tab]]:+e.target.value});redraw()});
+$("#per").addEventListener("change",async e=>{S=await api("settings",{[{code:"perDay",gr:"grPerDay",cs:"csPerDay",iv:"ivPerDay"}[tab]]:+e.target.value});redraw()});
 go(tab).catch(e=>$("#main").replaceChildren(h("section",null,h("p",{class:"bad"},e.message))));
 </script>
 </body>

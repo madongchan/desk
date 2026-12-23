@@ -12,6 +12,7 @@ const core = require('../tools/kote/core.js');
 const { PROBLEMS } = require('../tools/kote/problems.js');
 const { CS } = require('../tools/kote/cs.js');
 const { INTERVIEW } = require('../tools/kote/interview.js');
+const { UNITS } = require('../tools/kote/grammar.js');
 const { createServer, judge } = require('../tools/kote/server.js');
 
 // 문제·질문 묶음
@@ -127,6 +128,17 @@ const server = createServer().listen(0, '127.0.0.1', async () => {
     assert.strictEqual((await api('cs/reveal', { id: csId, text: ' ' })).status, 400);
     assert.strictEqual((await api('cs/mark', { id: csId, ok: true })).status, 400);
     assert.ok(JSON.parse((await api('cs/reveal', { id: csId, text: '내 답' })).text).answer);
+
+    // 문법: 정답은 맞히기 전엔 안 나오고, 보면 1일 뒤 복습 대상이 된다
+    assert.ok(UNITS.length >= 25 && UNITS.every(u => u.tasks.length >= 2));
+    assert.strictEqual(state.gr.today.length, 2);
+    const unit = { id: state.gr.today[0].id };
+    let gr = JSON.parse((await api('gr/get', unit)).text);
+    assert.ok(gr.tasks.every(t => t.solution === null && t.template.includes('___')));
+    assert.strictEqual((await api('gr/run', { ...unit, task: gr.tasks[0].id, code: gr.tasks[0].template })).status, 400);
+    gr = JSON.parse((await api('gr/answer', { ...unit, task: gr.tasks[0].id })).text);
+    assert.ok(gr.tasks[0].solution && gr.due && !gr.done);
+    assert.strictEqual(JSON.parse((await api('gr/sheet', {})).text).units.length, UNITS.length);
 
     // 깨진 기록 파일은 덮어쓰지 않는다
     const file = path.join(data, '기록.json');

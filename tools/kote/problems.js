@@ -588,4 +588,4 @@ for (int v = 1; v <= m; v++)
 return need[m] >= 1000000 ? -1 : need[m];
 `);
 
-module.exports = { STAGES, PROBLEMS: P };
+module.exports = { STAGES, PROBLEMS: P, source };
