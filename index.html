@@ -90,12 +90,12 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .subnav button.drop-a{box-shadow:inset -2px 0 0 var(--blue)}
 .subnav .tabhide{display:none;gap:2px;align-items:center;margin-left:8px;padding:2px 6px;border:1px dashed var(--line);border-radius:8px;font-size:11.5px;color:var(--fg3);white-space:nowrap}
 .subnav .tabhide.has,.subnav.dragging .tabhide{display:flex}
-.subnav .tabhide button{opacity:.6;font-size:12.5px}
+.subnav .tabhide button{font-size:12.5px}
+.subnav button.tabmore{font-size:11.5px;color:var(--fg3)}
 .subnav .tabhide.over{border-color:var(--blue);background:var(--blue-soft)}
 
 .main{background:var(--win);min-width:0;min-height:0;display:flex;flex-direction:column}
 .toolbar{display:flex;align-items:center;gap:8px;padding:9px 24px;border-bottom:1px solid var(--line);min-height:54px}
-.toolbar h1{font-size:15px;font-weight:700;margin:0 6px 0 0;white-space:nowrap}
 .toolbar .sub{color:var(--fg3);font-size:12.5px}
 .toolbar .sp{flex:1}
 .search{display:flex;align-items:center;gap:6px;background:var(--fill);border:0;border-radius:7px;padding:5px 10px;color:var(--fg3);font-size:13px;min-width:190px}
@@ -721,7 +721,7 @@ a.mdl{text-decoration:none;cursor:pointer}a.mdl:hover{text-decoration:underline}
   .tabbar{display:grid;grid-template-columns:repeat(4,1fr);padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-right));gap:2px}
   .tabbar button[aria-current="page"]{color:var(--blue);font-weight:600}
   .toolbar{padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));gap:4px}
-  .toolbar h1,.toolbar .help-btn,.toolbar .btn.pri span{display:none}
+  .toolbar .help-btn,.toolbar .btn.pri span{display:none}
   .toolbar .btn.pri{padding:6px 9px}
   .subnav button{padding:6px 9px}
   .toolbar .search{min-width:0}.toolbar .search span,.toolbar .search kbd{display:none}
@@ -855,7 +855,8 @@ const groupOf=v=>GROUPS.find(g=>g[3].includes(v))||GROUPS[0];
 // desk: 하위 화면 순서와 숨김(이 기기에만 저장). 탭을 끌어 순서를 바꾸고, 「숨긴 탭」 칸으로 끌어 놓으면 숨긴다
 function tabCfg(){
   const c=ls.get("desk:tabs",null)||{},ks=VIEWS.map(v=>v[0]),o=Array.isArray(c.order)?c.order.filter(k=>ks.includes(k)):[];
-  return {order:[...o,...ks.filter(k=>!o.includes(k))],hidden:Array.isArray(c.hidden)?c.hidden.filter(k=>ks.includes(k)):[]};
+  // v가 없는 저장값은 살짝 끌기만 해도 숨겨지던 때의 것이라 업무는 다시 보인다
+  return {v:2,order:[...o,...ks.filter(k=>!o.includes(k))],hidden:Array.isArray(c.hidden)?c.hidden.filter(k=>ks.includes(k)&&(c.v||k!=="work")):[]};
 }
 const vOf=k=>VIEWS.find(v=>v[0]===k);
 const shownViews=()=>{const c=tabCfg();return c.order.filter(k=>!c.hidden.includes(k)).map(vOf)};
@@ -868,13 +869,15 @@ function tabMove(k,ref,after,hide){
   if(!groupOf(k)[3].some(x=>!c.hidden.includes(x))){toast("탭을 하나는 남겨야 합니다","bad");return}
   ls.set("desk:tabs",c);render();
 }
+// 숨김은 끌기 시작한 곳에서 TAB_HIDE_PX 넘게 옮겨 놓아야 된다(누르다 살짝 움직인 것은 버린다)
+const TAB_HIDE_PX=60;let tabFrom=null;
 // 끌기 중에는 다시 그리지 않는다(끌던 칸이 사라진다). 놓을 자리 표시는 칸의 class만 바꾼다
 function tabDnD(k,hidden){
   const clear=()=>document.querySelectorAll(".subnav .drop-b,.subnav .drop-a,.subnav .tabhide.over").forEach(x=>x.classList.remove("drop-b","drop-a","over"));
   const after=(e,el)=>e.clientX>el.getBoundingClientRect().left+el.offsetWidth/2;
   const same=from=>VIEWS.some(v=>v[0]===from)&&groupOf(from)===groupOf(k);
   return {draggable:"true",
-    ondragstart:e=>{e.dataTransfer.setData("text/plain",k);e.dataTransfer.effectAllowed="move";$(".subnav").classList.add("dragging")},
+    ondragstart:e=>{tabFrom={x:e.clientX,y:e.clientY};e.dataTransfer.setData("text/plain",k);e.dataTransfer.effectAllowed="move";$(".subnav").classList.add("dragging")},
     ondragend:()=>{clear();const n=$(".subnav");n&&n.classList.remove("dragging")},
     ondragover:e=>{if(hidden)return;e.preventDefault();e.stopPropagation();clear();e.currentTarget.classList.add(after(e,e.currentTarget)?"drop-a":"drop-b")},
     ondrop:e=>{if(hidden)return;e.preventDefault();e.stopPropagation();const from=e.dataTransfer.getData("text/plain");clear();if(from!==k&&same(from))tabMove(from,k,after(e,e.currentTarget),false)}};
@@ -2719,7 +2722,7 @@ addEventListener("popstate",e=>{
 // 내비 한 곳을 누르면 그 안에서 마지막에 본 화면으로 간다. 이미 그 안에 있으면 첫 화면으로
 function goGroup(g){
   const G=GROUPS.find(x=>x[0]===g),shown=shownViews().map(v=>v[0]).filter(k=>G[3].includes(k)),last=ls.get("desk:last:"+g,null);
-  S.view=groupOf(S.view)!==G&&shown.includes(last)?last:shown[0]||G[3][0];
+  S.tabEdit=false;S.view=groupOf(S.view)!==G&&shown.includes(last)?last:shown[0]||G[3][0];
   ls.set("desk:view",S.view);S.sel=null;render();$("#scroll").scrollTop=0;
 }
 const THEMES=[["system","시스템"],["light","라이트"],["dark","다크"]];
@@ -2790,13 +2793,18 @@ function render(){
   $("#app").classList.toggle("focus",!!S.focus);
   fill($("#brand"),h("img",{src:"icon.svg",alt:"desk"}));
   const hid=hiddenViews().filter(v=>G[3].includes(v[0]));
-  const subBtn=(hidden)=>([k,n])=>h("button",Object.assign({"aria-current":S.view===k?"page":null,onclick:()=>go(k),title:hidden?`${n} · 위로 끌어 다시 보이기`:`${n} · 끌어서 순서 바꾸기`},tabDnD(k,hidden)),n,!hidden&&k!=="today"&&cnt[k]?h("span",{class:"c"},cnt[k]):null);
+  if(!hid.length)S.tabEdit=false;
+  const subBtn=([k,n])=>h("button",Object.assign({"aria-current":S.view===k?"page":null,onclick:()=>go(k),title:`${n} · 끌어서 순서 바꾸기`},tabDnD(k,false)),n,k!=="today"&&cnt[k]?h("span",{class:"c"},cnt[k]):null);
+  // 숨긴 탭은 「숨긴 탭 N」을 눌렀을 때만 보이고, 누르면 다시 보인다
+  const hidBtn=([k,n])=>h("button",{title:`${n} 다시 보이기`,onclick:()=>tabMove(k,null,false,false)},"+ "+n);
   const hideOver=e=>{e.preventDefault();e.currentTarget.classList.add("over")};
-  const subnav=h("nav",{class:"subnav","aria-label":G[1]+" 안의 화면"},shownViews().filter(v=>G[3].includes(v[0])).map(subBtn(false)),
-    h("span",{class:"tabhide"+(hid.length?" has":""),ondragover:hideOver,ondragleave:e=>e.currentTarget.classList.remove("over"),
-      ondrop:e=>{e.preventDefault();const k=e.dataTransfer.getData("text/plain");if(G[3].includes(k))tabMove(k,null,false,true)}},
-      hid.length?"숨김":"여기에 놓으면 숨깁니다",hid.map(subBtn(true))));
-  fill($("#toolbar"),sideBtn(),h("h1",null,G[1]),subnav,h("span",{class:"sp"}),
+  const subnav=h("nav",{class:"subnav","aria-label":G[1]+" 안의 화면"},shownViews().filter(v=>G[3].includes(v[0])).map(subBtn),
+    hid.length?h("button",{class:"tabmore","aria-expanded":String(!!S.tabEdit),onclick:()=>{S.tabEdit=!S.tabEdit;render()}},S.tabEdit?"닫기":`숨긴 탭 ${hid.length}`):null,
+    S.tabEdit?h("span",{class:"tabhide has"},hid.map(hidBtn)):
+    h("span",{class:"tabhide",ondragover:hideOver,ondragleave:e=>e.currentTarget.classList.remove("over"),
+      ondrop:e=>{e.preventDefault();const k=e.dataTransfer.getData("text/plain");
+        if(G[3].includes(k)&&tabFrom&&Math.hypot(e.clientX-tabFrom.x,e.clientY-tabFrom.y)>TAB_HIDE_PX)tabMove(k,null,false,true)}},"여기에 놓으면 숨깁니다"));
+  fill($("#toolbar"),sideBtn(),subnav,h("span",{class:"sp"}),
     HELP[S.view]?h("button",{class:"icon-btn help-btn","aria-label":"이 화면 사용법",title:"이 화면 사용법",onclick:()=>openHelp(S.view)},ic("info")):null,
     h("button",{class:"search",onclick:openPalette,"aria-label":"검색 ("+KEY+"K)"},ic("search"),h("span",null,"검색·명령"),h("kbd",null,KEY+"K")),
     h("button",{class:"icon-btn mob-sync",id:"m-sync",onclick:()=>refresh()}),
