@@ -12,6 +12,8 @@ const { CS } = require('./cs.js');
 const { INTERVIEW } = require('./interview.js');
 
 const PORT = Number(process.env.KOTE_PORT) || 8737;
+// 이 화면을 창 안에 담을 수 있는 곳은 desk 뿐이다. KOTE_ORIGIN 은 개발용 desk 서버를 더할 때만 쓴다
+const DESK_ORIGINS = ['https://madongchan.github.io', process.env.KOTE_ORIGIN].filter(Boolean);
 const TIME_MS = 3000;
 const MAX_OUT = 1024 * 1024;
 const MAX_BODY = 200 * 1024;
@@ -368,7 +370,7 @@ function page() {
 const HEADERS = {
   'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
   'Cross-Origin-Resource-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors " + DESK_ORIGINS.join(' ')
 };
 
 function createServer() {
@@ -382,7 +384,13 @@ function createServer() {
     const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
     // 다른 이름으로 이 PC를 가리키는 주소(DNS 리바인딩)를 막는다
     if (!hosts.includes(req.headers.host)) return send(403, { error: '허용하지 않는 Host' });
-    if (req.method === 'GET' && req.url === '/') return send(200, page(), 'text/html');
+    if (req.method === 'GET' && req.url.split('?')[0] === '/') return send(200, page(), 'text/html');
+    // desk 가 도우미가 켜져 있는지 묻는 곳. 내용 없이 답한다
+    if (req.method === 'GET' && req.url === '/ping') {
+      if (!DESK_ORIGINS.includes(req.headers.origin)) return send(403, { error: '허용하지 않는 요청' });
+      res.writeHead(204, { ...HEADERS, 'Access-Control-Allow-Origin': req.headers.origin, Vary: 'Origin' });
+      return res.end();
+    }
     const name = req.url.startsWith('/api/') ? req.url.slice(5) : '';
     if (req.method !== 'POST' || !Object.hasOwn(API, name)) return send(404, { error: '없는 주소' });
     if (req.headers.origin !== 'http://' + req.headers.host || req.headers['content-type'] !== 'application/json') {
@@ -416,7 +424,7 @@ if (require.main === module) {
     console.log('이미 켜져 있다: ' + url);
     if (open) openBrowser(url);
   }).listen(PORT, '127.0.0.1', () => {
-    console.log(`코테 연습: ${url}\n기록 파일: ${FILE}\n이 창을 닫으면 꺼진다.`);
+    console.log(`연습 도우미: ${url}\ndesk 의 커리어 → 연습에서 쓴다.\n기록 파일: ${FILE}\n이 창을 닫으면 꺼진다.`);
     if (open) openBrowser(url);
   });
 }

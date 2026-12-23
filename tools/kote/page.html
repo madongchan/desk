@@ -20,6 +20,8 @@ button.pri{background:var(--blue);color:var(--on-blue)}
 select{background:var(--pop);border:1px solid var(--line);border-radius:7px;padding:3px 6px}
 header{display:flex;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--side);white-space:nowrap}
 header .sp{flex:1}
+body.embed header{background:var(--win);border-bottom-color:transparent}
+body.embed header label:has(#theme){display:none}
 header label{font-size:12.5px;color:var(--fg2);display:flex;align-items:center;gap:6px}
 #progress{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tabs button{background:transparent;color:var(--fg2)}
@@ -113,12 +115,21 @@ function h(tag,attrs,...kids){
   for(const c of kids.flat())if(c!==null&&c!==undefined&&c!==false)el.append(c);
   return el;
 }
+/* desk 창 안(다른 출처의 틀)에서는 confirm 이 막혀, 되돌리기 어려운 단추는 두 번 눌러야 한다 */
+function twice(b,ask){
+  if(b.dataset.armed)return true;
+  const was=b.textContent;b.dataset.armed="1";b.textContent=ask;
+  setTimeout(()=>{delete b.dataset.armed;b.textContent=was},4000);
+  return false;
+}
 const store={get:(k,d)=>localStorage.getItem("kote:"+k)??d,set:(k,v)=>localStorage.setItem("kote:"+k,v)};
 
-/* 테마: desk 에서 넘겨 준 값(#theme=)이 있으면 따르고, 없으면 시스템 */
+/* 테마: desk 창 안(?embed)에서는 desk 값을 따르고 고르는 칸을 숨긴다. 따로 열면 여기서 고른다 */
 const mq=matchMedia("(prefers-color-scheme: dark)");
-const fromDesk=/theme=(system|light|dark)/.exec(location.hash);
-if(fromDesk){store.set("theme",fromDesk[1]);history.replaceState(null,"","/")}
+const query=new URLSearchParams(location.search),THEMES=["system","light","dark"];
+if(query.has("embed"))document.body.classList.add("embed");
+if(THEMES.includes(query.get("theme")))store.set("theme",query.get("theme"));
+addEventListener("message",e=>{if(e.source===parent&&THEMES.includes(e.data?.theme)){store.set("theme",e.data.theme);applyTheme()}});
 function applyTheme(){const t=store.get("theme","system");$("#theme").value=t;document.documentElement.dataset.theme=t==="dark"||t!=="light"&&mq.matches?"dark":"light"}
 mq.addEventListener("change",applyTheme);
 $("#theme").addEventListener("change",e=>{store.set("theme",e.target.value);applyTheme()});
@@ -262,9 +273,9 @@ function footerBar(){
   return h("footer",null,
     h("button",{id:"hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("hint",{id:v.id});redraw()})},`힌트 ${v.hints.length}/${v.hintTotal}`),
     h("button",{id:"review",onclick:review},"내 코드 봐줘"),
-    v.done?null:h("button",{id:"giveup",onclick:()=>{if(confirm("포기하면 정답이 열리고 3일 뒤에 다시 낸다. 포기할까?"))act(async()=>{view=await api("giveup",{id:v.id});await refresh()})}},"포기하고 정답 보기"),
+    v.done?null:h("button",{id:"giveup",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 정답이 열리고 3일 뒤 다시"))act(async()=>{view=await api("giveup",{id:v.id});await refresh()})}},"포기하고 정답 보기"),
     h("span",{class:"sp"}),
-    h("button",{id:"reset",onclick:()=>{if(confirm("지금 코드를 지우고 처음 틀로 돌릴까?")){store.set(draftKey(),view.template);$("#code").value=view.template;paint()}}},"초기화"),
+    h("button",{id:"reset",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 지금 코드를 지운다")){store.set(draftKey(),view.template);$("#code").value=view.template;paint()}}},"초기화"),
     h("button",{id:"run",title:"Ctrl+Enter",onclick:()=>runCode("run")},"코드 실행"),
     h("button",{id:"submit",class:"pri",title:"Ctrl+Shift+Enter",onclick:()=>runCode("submit")},"제출 후 채점하기"));
 }

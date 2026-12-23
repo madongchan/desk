@@ -73,7 +73,7 @@ const server = createServer().listen(0, '127.0.0.1', async () => {
   const call = (method, url, headers, body) => new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port, method, path: url, headers }, res => {
       let text = '';
-      res.setEncoding('utf8').on('data', d => { text += d; }).on('end', () => resolve({ status: res.statusCode, text }));
+      res.setEncoding('utf8').on('data', d => { text += d; }).on('end', () => resolve({ status: res.statusCode, text, headers: res.headers }));
     });
     req.on('error', reject).end(body);
   });
@@ -85,6 +85,17 @@ const server = createServer().listen(0, '127.0.0.1', async () => {
     assert.ok(page.text.includes(':root[data-theme="dark"]'), 'desk 색 토큰을 가져온다');
     assert.strictEqual((await call('GET', '/', { host: 'evil.example:' + port })).status, 403);
     assert.strictEqual((await api('state', {}, { origin: 'https://evil.example' })).status, 403);
+    // desk 만 켜짐을 묻고 창 안에 담을 수 있다. API 는 desk 출처라도 직접 못 부른다
+    const desk = 'https://madongchan.github.io';
+    const ping = await call('GET', '/ping', { host: self, origin: desk });
+    assert.strictEqual(ping.status, 204);
+    assert.strictEqual(ping.headers['access-control-allow-origin'], desk);
+    assert.strictEqual((await call('GET', '/ping', { host: self, origin: 'https://evil.example' })).status, 403);
+    assert.strictEqual((await call('GET', '/ping', { host: 'evil.example:' + port, origin: desk })).status, 403);
+    assert.strictEqual((await api('state', {}, { origin: desk })).status, 403);
+    const framed = await call('GET', '/?embed&theme=dark', { host: self });
+    assert.strictEqual(framed.status, 200);
+    assert.ok(framed.headers['content-security-policy'].endsWith('frame-ancestors ' + desk));
     assert.strictEqual((await api('state', {}, { 'content-type': 'text/plain' })).status, 403);
     assert.strictEqual((await call('POST', '/api/run', { host: self, 'content-type': 'application/json' }, '{}')).status, 403);
     assert.strictEqual((await api('constructor', {})).status, 404);
