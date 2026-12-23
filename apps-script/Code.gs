@@ -13,7 +13,7 @@
  */
 
 const TZ = 'Asia/Seoul';
-const VERSION = '2026-12-23b';
+const VERSION = '2026-12-23c';
 const WORK_FILE = '작업 목록.json';   // PC의 tools/sync-vault.js가 쓰는 파일. 서버는 읽기만 한다
 const DOC_FILE = '문서 목록.json';    // 문서 탭: 같은 프로그램이 볼트 전체를 훑어 쓴다(노트 경로와 노트끼리의 링크)
 const GIT_FILE = '작업 내역.md';   // PC의 tools/sync-git.js가 쓰는 파일. 서버는 읽기만 한다
@@ -133,7 +133,7 @@ function findFile_(folder, name) {
 
 /** 없으면 null. */
 // 묶음에 넣을 수 있는 동작: 화면의 저장 줄이 보내는 것들
-const BATCHABLE = ['add', 'update', 'trash', 'restore', 'catDelete', 'habitToggle', 'memoToTask', 'eventAdd', 'mailAct'];
+const BATCHABLE = ['add', 'update', 'trash', 'restore', 'catDelete', 'habitToggle', 'memoToTask', 'eventAdd', 'eventUpdate', 'eventDel', 'mailAct'];
 function cidKey_(c) { return typeof c === 'string' && /^[A-Za-z0-9-]{8,40}$/.test(c) ? 'cid:' + c : null; }
 
 // 묶음(batch) 동안은 노트 파일을 드라이브 대신 여기서 읽고 고친다. 묶음이 끝나면 바뀐 파일만 한 번씩 쓴다
@@ -408,6 +408,30 @@ function calendarEvents_(from, to) {
 
 function account_() {
   try { return Session.getEffectiveUser().getEmail(); } catch (e) { return ''; }
+}
+
+/**
+ * load가 준 캘린더 이름, 일정 번호, 시작으로 그 한 건을 찾는다.
+ * 반복 일정은 회차마다 번호가 같아 시작까지 맞춰야 한다. 여기서 얻은 것을 고치거나 지우면 그 회차만 바뀐다.
+ */
+function findEvent_(a) {
+  const s = String(a.s || ''), day = s.length > 10 && !isNaN(Date.parse(s)) ? ymd_(new Date(s)) : s;
+  if (!DATE_RE.test(day)) throw new Error('날짜 형식이 잘못되었습니다');
+  const from = new Date(day + 'T00:00:00+09:00'), to = new Date(day + 'T23:59:59+09:00');
+  const cals = CalendarApp.getAllCalendars();
+  for (let i = 0; i < cals.length; i++) {
+    if (cals[i].getName() !== a.cal) continue;
+    const hit = cals[i].getEvents(from, to).filter(function (ev) {
+      return ev.getId() === a.id && (ev.isAllDayEvent() ? ymd_(ev.getAllDayStartDate()) : ev.getStartTime().toISOString()) === s;
+    })[0];
+    if (hit) return hit;
+  }
+  throw new Error('일정을 찾지 못했습니다. 캘린더에서 이미 바뀌었을 수 있습니다');
+}
+
+/** 읽기 전용 캘린더나 남이 초대한 일정은 구글이 거절한다. 그 영어 오류 대신 할 일을 알려 준다. */
+function writeEvent_(fn) {
+  try { fn(); } catch (err) { throw new Error('이 일정은 여기서 바꿀 수 없습니다. 구글 캘린더에서 열어 주세요 (' + String(err && err.message || err) + ')'); }
 }
 
 /* ───────── 동작 ───────── */
@@ -876,6 +900,45 @@ const ACTIONS = {
       if (end < start) end = new Date(end.getTime() + DAY_MS);
       cal.createEvent(title, start, end, opt);
     }
+    return { ok: true };
+  },
+
+  /** 일정 한 건의 제목을 고치고, date를 보냈으면 날짜와 시간도 옮긴다. start가 비면 종일 일정이다. */
+  eventUpdate: function (a) {
+    const title = cleanTitle(a.title).slice(0, 500);
+    if (!title) throw new Error('일정 제목이 비었습니다');
+    if (a.date != null) {
+      if (!DATE_RE.test(String(a.date))) throw new Error('날짜 형식이 잘못되었습니다');
+      [a.start, a.end].forEach(function (t) { if (t && !TIME_RE.test(String(t))) throw new Error('시각 형식이 잘못되었습니다'); });
+    }
+    const ev = findEvent_(a);
+    writeEvent_(function () {
+      if (title !== ev.getTitle()) ev.setTitle(title);
+      if (a.date == null) return;
+      const all = ev.isAllDayEvent();
+      const was = all ? ev.getAllDayStartDate() : ev.getStartTime(), till = all ? ev.getAllDayEndDate() : ev.getEndTime();
+      if (!a.start) {
+        // 여러 날짜에 걸친 종일 일정은 길이를 지킨 채 옮긴다(끝 날짜는 다음 날 0시다)
+        const days = all ? Math.round((till.getTime() - was.getTime()) / DAY_MS) : 1;
+        const d = new Date(a.date + 'T00:00:00+09:00');
+        if (days > 1) ev.setAllDayDates(d, new Date(d.getTime() + days * DAY_MS)); else ev.setAllDayDate(d);
+        return;
+      }
+      const start = new Date(a.date + 'T' + a.start + ':00+09:00');
+      // 하루가 안 되는 일정은 끝이 시작보다 앞서는지로만 다음 날을 가린다(밤을 넘기던 일정을 낮으로 옮기면 하루 늘어나지 않게)
+      const span = all || till.getTime() - was.getTime() < DAY_MS ? 0 : Math.round((Date.parse(ymd_(till)) - Date.parse(ymd_(was))) / DAY_MS);
+      let end = a.end ? new Date(addDays_(a.date, span) + 'T' + a.end + ':00+09:00')
+        : new Date(start.getTime() + (all ? 3600000 : till.getTime() - was.getTime()));
+      if (end < start) end = new Date(end.getTime() + DAY_MS);
+      ev.setTime(start, end);
+    });
+    return { ok: true };
+  },
+
+  /** 일정 한 건을 지운다. 반복 일정이면 그 회차만 지운다. 되살리는 길은 구글 캘린더의 휴지통이다. */
+  eventDel: function (a) {
+    const ev = findEvent_(a);
+    writeEvent_(function () { ev.deleteEvent(); });
     return { ok: true };
   },
 };

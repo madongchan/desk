@@ -615,6 +615,32 @@ assert.deepStrictEqual(g.created()[2], ['timed', '늦은 일', '2026-11-25T14:30
 post('eventAdd', { title: '설명 있는 일', date: '2026-11-26', desc: '준비물: 노트북' });
 assert.deepStrictEqual(g.created()[3], ['allDay', '설명 있는 일', '2026-11-25T15:00:00.000Z', '준비물: 노트북']);
 
+// 일정 고치기·지우기: 캘린더 이름, 번호, 시작이 모두 맞는 한 건만 바꾼다
+const e1 = { id: 'e1', cal: '내 캘린더', s: '2026-11-24T05:00:00.000Z' }, e2 = { id: 'e2', cal: '내 캘린더', s: '2026-11-25' };
+r = post('eventUpdate', Object.assign({ title: '새 회의' }, e1));
+assert.strictEqual(r.ok, true, r.error);
+assert.deepStrictEqual(g.changed().splice(0), [['title', 'e1', '새 회의']]);   // 날짜를 안 보내면 시각은 그대로
+post('eventUpdate', Object.assign({ title: '회의', date: '2026-11-30', start: '10:00', end: '11:30' }, e1));
+assert.deepStrictEqual(g.changed().splice(0), [['time', 'e1', '2026-11-30T01:00:00.000Z', '2026-11-30T02:30:00.000Z']]);
+post('eventUpdate', Object.assign({ title: '마감', date: '2026-12-01', start: '' }, e2));
+assert.deepStrictEqual(g.changed().splice(0), [['allDay', 'e2', '2026-11-30T15:00:00.000Z']]);
+post('eventUpdate', Object.assign({ title: '마감', date: '2026-12-01', start: '23:30' }, e2));   // 종일 → 시간: 끝을 안 적으면 1시간
+assert.deepStrictEqual(g.changed().splice(0), [['time', 'e2', '2026-12-01T14:30:00.000Z', '2026-12-01T15:30:00.000Z']]);
+assert.strictEqual(post('eventUpdate', Object.assign({ title: ' ' }, e1)).ok, false);
+assert.strictEqual(post('eventUpdate', Object.assign({ title: '회의', date: '12/1' }, e1)).ok, false);
+assert.match(post('eventDel', { id: 'e1', cal: '내 캘린더', s: '2026-12-01T05:00:00.000Z' }).error, /찾지 못했/);   // 시작이 다르면(다른 회차) 안 지운다
+assert.match(post('eventDel', Object.assign({}, e1, { cal: '다른 캘린더' })).error, /찾지 못했/);
+assert.strictEqual(g.changed().length, 0);
+assert.strictEqual(post('eventDel', e1).ok, true);
+assert.deepStrictEqual(g.changed().splice(0), [['del', 'e1']]);
+g.overnightEvent(true);   // 밤 11시~새벽 1시 일정을 낮으로 옮기면 그날 안에서 끝난다
+post('eventUpdate', { id: 'e3', cal: '내 캘린더', s: '2026-11-24T14:00:00.000Z', title: '밤샘', date: '2026-11-24', start: '20:00', end: '21:00' });
+assert.deepStrictEqual(g.changed().splice(0), [['time', 'e3', '2026-11-24T11:00:00.000Z', '2026-11-24T12:00:00.000Z']]);
+g.overnightEvent(false);
+g.readonlyCalendar(true);
+assert.match(post('eventDel', e2).error, /바꿀 수 없습니다/);
+g.readonlyCalendar(false);
+
 // 캘린더를 못 읽어도 할 일은 나온다
 g.breakCalendar(true);
 r = post('load', {});

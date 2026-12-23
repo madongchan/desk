@@ -58,12 +58,19 @@ function makeContext(root, props, files) {
     getStartTime: () => new Date(s), getEndTime: () => new Date(e),
     getAllDayStartDate: () => new Date(s), getAllDayEndDate: () => new Date(e),
   });
+  // 일정 고치기·지우기 점검: getEvents가 준 것에 무엇을 불렀는지 적는다
+  const changed = [];
+  let readonly = false, overnight = false;
+  const write = (...x) => { if (readonly) throw new Error('Action not allowed'); changed.push(x.map(v => v instanceof Date || (v && v.toISOString) ? v.toISOString() : v)); };
+  const can = x => Object.assign(x, { setTitle: t => write('title', x.getId(), t), setTime: (s, e) => write('time', x.getId(), s, e),
+    setAllDayDate: d => write('allDay', x.getId(), d), setAllDayDates: (s, e) => write('allDays', x.getId(), s, e), deleteEvent: () => write('del', x.getId()) });
   const cal = {
     getName: () => '내 캘린더', getColor: () => '#0a84ff', isHidden: () => false,
     getEvents: () => {
       if (broken) throw new Error('캘린더 권한이 없습니다');
       return [ev('e1', '회의', false, '2026-11-24T05:00:00Z', '2026-11-24T06:00:00Z'),
-              ev('e2', '마감', true, '2026-11-24T15:00:00Z', '2026-11-25T15:00:00Z')];   // 서울 11/25 종일
+              ev('e2', '마감', true, '2026-11-24T15:00:00Z', '2026-11-25T15:00:00Z')]
+        .concat(overnight ? [ev('e3', '밤샘', false, '2026-11-24T14:00:00Z', '2026-11-24T16:00:00Z')] : []).map(can);   // 서울 11/25 종일
     },
     // 설명(세부 내역)이 있으면 끝에 붙여 기록한다
     createAllDayEvent: (t, d, o) => created.push(['allDay', t, d.toISOString()].concat(o && o.description ? [o.description] : [])),
@@ -122,7 +129,7 @@ function makeContext(root, props, files) {
   });
   const src = f => fs.readFileSync(path.join(__dirname, '..', 'apps-script', f), 'utf8');
   vm.runInContext(src('Note.gs') + '\n' + src('Code.gs') + '\nthis.doPost = doPost; this.selfCheck = selfCheck;', ctx);
-  return { ctx, slept: () => slept, created: () => created, breakCalendar: b => { broken = b; }, ownCalendar: b => { owned = b; }, breakMail: b => { mailBroken = b; }, searches: () => searches, lookups: () => lookups, top: top, vault: vault, web: web, ocr: ocr };
+  return { ctx, slept: () => slept, created: () => created, changed: () => changed, readonlyCalendar: b => { readonly = b; }, overnightEvent: b => { overnight = b; }, breakCalendar: b => { broken = b; }, ownCalendar: b => { owned = b; }, breakMail: b => { mailBroken = b; }, searches: () => searches, lookups: () => lookups, top: top, vault: vault, web: web, ocr: ocr };
 }
 
 module.exports = { fakeFolder, diskFolder, makeContext };
