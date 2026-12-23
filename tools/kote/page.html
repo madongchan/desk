@@ -3,56 +3,94 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>코테 · CS 연습</title>
+<title>코테 · CS · 면접 연습</title>
 <style>
 /*TOKENS*/
+:root{--tk-kw:#7b3fbf;--tk-str:#a0522d;--tk-num:#1c6fb8;--tk-com:#6a8a5a;--tk-type:#0f7b7b;--tk-fn:#8a6100}
+:root[data-theme="dark"]{--tk-kw:#c99bf0;--tk-str:#e0a27a;--tk-num:#8cc4f5;--tk-com:#8fae7d;--tk-type:#6fd0c8;--tk-fn:#e6c675}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--wall);color:var(--fg);font:14px/1.5 var(--font);display:grid;grid-template-rows:auto minmax(0,1fr)}
-button,select,textarea{font:inherit;color:inherit}
+button,select,textarea,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:7px;padding:6px 12px;background:var(--fill);font-weight:500}
 button:hover{background:var(--fill-2)}
 button:disabled{opacity:.5;cursor:default}
 button.pri{background:var(--blue);color:var(--on-blue)}
 :focus-visible{outline:3px solid rgba(91,122,153,.55);outline-offset:1px}
 select{background:var(--pop);border:1px solid var(--line);border-radius:7px;padding:3px 6px}
-header{display:flex;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--side)}
+header{display:flex;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--side);white-space:nowrap}
 header .sp{flex:1}
 header label{font-size:12.5px;color:var(--fg2);display:flex;align-items:center;gap:6px}
+#progress{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tabs button{background:transparent;color:var(--fg2)}
 .tabs button[aria-current]{background:var(--blue-soft);color:var(--blue);font-weight:600}
-main{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1.15fr);min-height:0}
-main.cs{grid-template-columns:300px minmax(0,1fr)}
-main>*{min-height:0;overflow:auto;padding:14px}
-nav{border-right:1px solid var(--line);background:var(--side)}
+main{min-height:0;position:relative}
+nav{border-right:1px solid var(--line);background:var(--side);overflow:auto;padding:14px;min-height:0}
 nav button{display:block;width:100%;text-align:left;background:transparent;font-weight:400;padding:6px 8px}
 nav button[aria-current]{background:var(--blue-soft);color:var(--blue);font-weight:600}
 nav .meta,.dim{color:var(--fg3);font-size:12px}
 nav summary{cursor:pointer;color:var(--fg2);font-size:12.5px;margin:8px 0 4px}
 h2{font-size:17px;margin:0 0 8px}
-h3{font-size:13px;margin:14px 0 4px;color:var(--fg2)}
+h3{font-size:13px;margin:18px 0 6px;color:var(--fg2)}
 pre{font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:4px 0;white-space:pre-wrap;word-break:break-all;max-height:320px;overflow:auto}
 p{margin:4px 0;white-space:pre-wrap}
-.io{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ul{margin:4px 0;padding-left:18px}
 .hint{border-left:3px solid var(--blue);background:var(--blue-soft);padding:6px 10px;margin:6px 0;border-radius:0 8px 8px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
-.work{border-left:1px solid var(--line);display:flex;flex-direction:column}
-textarea{width:100%;background:var(--card-2);border:1px solid var(--line);border-radius:8px;padding:10px}
-#code{flex:1 0 320px;resize:none;font:13.5px/1.55 Consolas,"Cascadia Mono",monospace;white-space:pre;tab-size:4}
-#custom{font:12.5px Consolas,monospace}
-#answer{min-height:140px;resize:vertical}
+textarea,input{background:var(--card-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+textarea{width:100%}
+#answer{min-height:160px;resize:vertical}
 .ok{color:var(--green);font-weight:600}
 .bad{color:var(--red);font-weight:600}
+
+/* 코테: 왼쪽 문제, 오른쪽 위 편집기, 아래 실행 결과, 맨 아래 단추 줄 */
+main.code{display:grid;grid-template-columns:var(--left,40%) 6px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+#problem{overflow:auto;padding:16px 18px;min-width:0;min-height:0}
+.split{background:var(--line);touch-action:none}
+.split:hover,.split:focus-visible{background:var(--blue)}
+.split.v{cursor:col-resize}
+.split.h{cursor:row-resize}
+.right{display:grid;grid-template-rows:var(--top,58%) 6px minmax(0,1fr);min-height:0;min-width:0}
+.edit{display:flex;flex-direction:column;min-height:0}
+.bar{padding:5px 12px;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--fg2);background:var(--side)}
+.editor{flex:1;min-height:0;display:flex;background:var(--card-2)}
+.gutter{overflow:hidden;width:46px;flex:none;border-right:1px solid var(--line);color:var(--fg3);text-align:right}
+.code-box{position:relative;flex:1;min-width:0;overflow:hidden}
+.editor pre,#code{font:13.5px/21px Consolas,"Cascadia Mono",monospace;tab-size:4;white-space:pre;word-break:normal;letter-spacing:0;margin:0;border:0;border-radius:0;max-height:none}
+.editor pre{background:none;overflow:visible;padding:8px}
+#hl{position:absolute;left:0;top:0;pointer-events:none}
+#code{position:absolute;inset:0;width:100%;height:100%;padding:8px;resize:none;background:transparent;color:transparent;caret-color:var(--fg);overflow:auto}
+#code::selection{background:var(--blue-soft);color:transparent}
+.tk-kw{color:var(--tk-kw)}.tk-str{color:var(--tk-str)}.tk-num{color:var(--tk-num)}.tk-com{color:var(--tk-com)}.tk-type{color:var(--tk-type)}.tk-fn{color:var(--tk-fn)}
+.out{display:flex;flex-direction:column;min-height:0}
+#result{flex:1;overflow:auto;padding:10px 14px;font:13px/1.6 Consolas,"Cascadia Mono",var(--font),monospace}
+.case{margin:0 0 12px}
+.case div{white-space:pre-wrap;word-break:break-all}
+footer{grid-column:1/-1;display:flex;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid var(--line);background:var(--side)}
+footer .sp{flex:1}
+table{border-collapse:collapse;margin:4px 0;max-width:100%;display:block;overflow:auto}
+th,td{border:1px solid var(--line);padding:5px 12px;font:12.5px Consolas,monospace;text-align:left;vertical-align:top;max-width:220px;word-break:break-all}
+th{background:var(--sunk)}
+main.code>nav{display:none;position:absolute;inset:0 auto 0 0;width:260px;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+body.list main.code>nav{display:block}
+#list{display:none}
+body.code-tab #list{display:block}
+
+/* CS · 면접 */
+main.talk{display:grid;grid-template-columns:300px minmax(0,1fr)}
+main.talk>section{overflow:auto;padding:16px 22px;min-height:0;max-width:860px}
+.timer{font-variant-numeric:tabular-nums}
 .phone{display:none;padding:24px}
 @media (max-width:820px){main,header{display:none}.phone{display:block}body{display:block}}
 </style>
 </head>
 <body>
 <header>
-  <strong>연습</strong>
+  <button id="list" aria-expanded="false">☰ 문제 목록</button>
   <div class="tabs">
     <button id="tab-code">코테</button>
     <button id="tab-cs">CS</button>
+    <button id="tab-iv">면접</button>
   </div>
   <span id="progress" class="dim"></span>
   <span class="sp"></span>
@@ -98,39 +136,54 @@ async function api(name,body={}){
 let S=null,tab=store.get("tab","code"),cur={code:null,cs:null},view=null,busy=false;
 const VERDICT={ok:"통과",wrong:"오답",time:"시간 초과 (3초)",runtime:"실행 중 오류",output:"출력이 너무 많다",compile:"컴파일 오류"};
 
-const TEMPLATE=`using System;
-using System.Collections.Generic;
-using System.Linq;
-
-class Program
-{
-    static void Main()
-    {
-
-    }
-}
-`;
-const draftKey=()=>"draft:"+view.id+":"+view.round;
+// 함수형으로 바뀌기 전의 초안(전체 프로그램)은 불러오지 않게 이름을 나눈다
+const draftKey=()=>"fn:"+view.id+":"+view.round;
 
 function sideList(){
-  const isCs=tab==="cs",data=isCs?S.cs:S;
-  const item=q=>h("button",{"aria-current":cur[tab]===q.id?"true":null,onclick:()=>open(q.id)},
-    (q.done?(isCs?(q.ok?"✓ ":"✗ "):(q.gaveUp?"– ":"✓ ")):"○ ")+(isCs?q.q:q.title),
-    isCs?h("div",{class:"meta"},q.topic+(q.round>1?" · 복습":"")):q.round>1?h("span",{class:"meta"}," 복습"):null);
-  const groups=isCs?[...new Set(data.all.map(q=>q.topic))].map(t=>[t,data.all.filter(q=>q.topic===t)]):S.stages.map((n,i)=>[(i+1)+". "+n,data.all.filter(q=>q.stage===i+1)]);
+  const talk=tab!=="code",data=talk?S[tab]:S;
+  const item=q=>h("button",{"aria-current":cur[tab]===q.id?"true":null,onclick:()=>{document.body.classList.remove("list");open(q.id)}},
+    (q.done?(talk?(q.ok?"✓ ":"✗ "):(q.gaveUp?"– ":"✓ ")):"○ ")+(talk?q.q:q.title),
+    talk?h("div",{class:"meta"},q.topic+(q.round>1?" · 복습":"")):q.round>1?h("span",{class:"meta"}," 복습"):null);
+  const groups=talk?[...new Set(data.all.map(q=>q.topic))].map(t=>[t,data.all.filter(q=>q.topic===t)]):S.stages.map((n,i)=>[(i+1)+". "+n,data.all.filter(q=>q.stage===i+1)]);
   return h("nav",{id:"nav"},h("h3",null,"오늘 "+data.today.filter(q=>q.done).length+" / "+data.today.length),data.today.map(item),
-    h("button",{class:"dim",onclick:async()=>{const r=await api("more",{cs:isCs});await refresh();if(r.id)open(r.id)}},"+ 하나 더 받기"),
+    h("button",{class:"dim",onclick:async()=>{const r=await api("more",{[tab]:talk});await refresh();if(r.id)open(r.id)}},"+ 하나 더 받기"),
     groups.map(([n,list])=>h("details",{id:"g-"+n,open:openGroups.has(n),ontoggle:e=>e.target.open?openGroups.add(n):openGroups.delete(n)},h("summary",null,n),list.map(item))));
 }
 const openGroups=new Set();
 
 function header(){
-  $("#tab-code").toggleAttribute("aria-current",tab==="code");
-  $("#tab-cs").toggleAttribute("aria-current",tab==="cs");
-  const per=$("#per"),[min,max,now]=tab==="cs"?[5,20,S.cs.perDay]:[3,10,S.perDay];
+  for(const t of ["code","cs","iv"])$("#tab-"+t).toggleAttribute("aria-current",tab===t);
+  document.body.classList.toggle("code-tab",tab==="code");
+  $("#list").setAttribute("aria-expanded",document.body.classList.contains("list"));
+  const per=$("#per"),[min,max,now]=tab==="cs"?[5,20,S.cs.perDay]:tab==="iv"?[3,10,S.iv.perDay]:[3,10,S.perDay];
   per.replaceChildren(...Array.from({length:max-min+1},(_,i)=>h("option",{value:min+i},(min+i)+"개")));
   per.value=now;
-  $("#progress").textContent=tab==="cs"?"답을 먼저 적어야 모범 답이 열린다":`지금 단계 ${S.level}. ${S.stages[S.level-1]} · 힌트 없이 연속 ${S.streak}/${S.streakNeed}`;
+  $("#progress").textContent=tab==="cs"?"답을 먼저 적어야 모범 답이 열린다":tab==="iv"?"말하듯 먼저 답하면 피드백과 답 뼈대가 열린다"
+    :(view?`코딩테스트 연습 › ${S.stages[view.stage-1]} › ${view.title} · `:"")+`지금 ${S.level}단계 · 연속 ${S.streak}/${S.streakNeed}`;
+}
+
+/* C# 색 입히기. textarea 글자는 투명하게 두고 뒤의 pre 에 같은 글을 칠해 겹친다 */
+const KEYWORDS=new Set("abstract as base bool break byte case catch char class const continue decimal default do double else enum false finally float for foreach goto if in int interface internal is lock long namespace new null object out override private protected public readonly record ref return sbyte sealed short sizeof static string struct switch this throw true try typeof uint ulong using var virtual void while where yield".split(" "));
+const TOKEN=/(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|(\$?@?\$?"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\b\d[\w.]*)|([A-Za-z_]\w*)/g;
+function paint(){
+  const text=$("#code").value,out=[];
+  let at=0;
+  for(const m of text.matchAll(TOKEN)){
+    const [t,com,str,num,word]=m;
+    const kind=com?"com":str?"str":num?"num":KEYWORDS.has(word)?"kw":/^\s*\(/.test(text.slice(m.index+t.length,m.index+t.length+3))?"fn":/^[A-Z]/.test(word)?"type":"";
+    if(!kind)continue;
+    out.push(text.slice(at,m.index),h("span",{class:"tk-"+kind},t));
+    at=m.index+t.length;
+  }
+  out.push(text.slice(at)+" ");
+  $("#hl").replaceChildren(...out);
+  $("#lines").textContent=Array.from({length:text.split("\n").length},(_,i)=>i+1).join("\n");
+  follow();
+}
+function follow(){
+  const c=$("#code");
+  $("#hl").style.transform=`translate(${-c.scrollLeft}px,${-c.scrollTop}px)`;
+  $("#lines").style.transform=`translateY(${-c.scrollTop}px)`;
 }
 
 /* 편집기: Tab 들여쓰기, Enter 자동 들여쓰기. execCommand 는 되돌리기(Ctrl+Z)가 살아 있다 */
@@ -145,47 +198,105 @@ function editorKeys(e){
   else if(e.key==="}"&&/^ {4,}$/.test(line)&&el.selectionStart===el.selectionEnd){e.preventDefault();el.selectionStart-=4;insert("}")}
 }
 
+/* 칸 크기 조절: 끌거나 방향키. 값은 이 브라우저에 기억한다 */
+function splitter(dir,name,target){
+  const apply=p=>{p=Math.min(75,Math.max(22,p));$("#main").style.setProperty("--"+name,p+"%");store.set(name,p)};
+  return h("div",{class:"split "+dir,role:"separator",tabindex:"0",id:"split-"+name,"aria-label":"칸 크기 조절",
+    onpointerdown:e=>{e.preventDefault();e.target.setPointerCapture(e.pointerId)},
+    onpointermove:e=>{
+      if(!e.target.hasPointerCapture(e.pointerId))return;
+      const r=target().getBoundingClientRect();
+      apply(dir==="v"?(e.clientX-r.left)/r.width*100:(e.clientY-r.top)/r.height*100);
+    },
+    onkeydown:e=>{
+      const step={ArrowLeft:-2,ArrowUp:-2,ArrowRight:2,ArrowDown:2}[e.key];
+      if(step){e.preventDefault();apply(+store.get(name,dir==="v"?40:58)+step)}
+    }});
+}
+
+const HINT_NAMES=["문제 다시 말하기","입력 크기와 시간","자료구조","풀이 순서"];
+const show=v=>JSON.stringify(v).replace(/,/g,", ");
+const cell=v=>{const t=show(v);return t.length>120?t.slice(0,120)+"…":t};
 function problemPane(){
   const v=view;
   return h("section",{id:"problem"},
     h("h2",null,v.title),h("div",{class:"dim"},v.stage+"단계 · "+S.stages[v.stage-1]+(v.round>1?" · 다시 풀기":"")),
-    h("p",null,v.desc),h("h3",null,"입력"),h("p",null,v.input),h("h3",null,"출력"),h("p",null,v.output),
-    v.ex.map(([i,o],n)=>h("div",{class:"io"},h("div",null,h("h3",null,"예제 입력 "+(n+1)),h("pre",null,i)),h("div",null,h("h3",null,"예제 출력 "+(n+1)),h("pre",null,o)))),
-    h("div",{class:"row"},
-      h("button",{id:"hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("hint",{id:v.id});redraw()})},`힌트 ${v.hints.length}/${v.hintTotal}`),
-      h("button",{id:"review",onclick:review},"내 코드 봐줘"),
-      v.done?null:h("button",{id:"giveup",onclick:()=>{if(confirm("포기하면 정답이 열리고 3일 뒤에 다시 낸다. 포기할까?"))act(async()=>{view=await api("giveup",{id:v.id});await refresh()})}},"포기하고 정답 보기")),
-    v.hints.map((t,i)=>h("div",{class:"hint"},h("b",null,["문제 다시 말하기","입력 크기와 시간","자료구조","풀이 순서"][i]+" · "),t)),
+    h("h3",null,"문제 설명"),h("p",null,v.desc),
+    h("h3",null,"제한사항"),h("ul",null,v.limits.map(t=>h("li",null,t))),
+    h("h3",null,"입출력 예"),
+    h("table",null,h("tr",null,v.params.map(([,n])=>h("th",null,n)),h("th",null,"return")),
+      v.ex.map(([args,out])=>h("tr",null,args.map(a=>h("td",null,cell(a))),h("td",null,cell(out))))),
+    v.hints.map((t,i)=>h("div",{class:"hint"},h("b",null,HINT_NAMES[i]+" · "),t)),
     h("div",{id:"coach"},v.coach?h("div",{class:"hint"},h("p",null,v.coach)):null),
     v.solution?h("details",{open:v.gaveUp},h("summary",null,"정답 코드"),h("pre",null,v.solution)):null);
 }
 
 function workPane(){
-  const code=h("textarea",{id:"code",spellcheck:false,value:store.get(draftKey(),TEMPLATE),onkeydown:editorKeys,oninput:e=>store.set(draftKey(),e.target.value)});
-  return h("section",{class:"work"},code,
-    h("div",{class:"row"},
-      h("button",{id:"run",onclick:()=>runCode("run")},"실행 (Ctrl+Enter)"),
-      h("button",{id:"submit",class:"pri",onclick:()=>runCode("submit")},"제출 (Ctrl+Shift+Enter)"),
-      h("button",{onclick:()=>{if(confirm("지금 코드를 지우고 처음 틀로 돌릴까?")){store.set(draftKey(),TEMPLATE);code.value=TEMPLATE}}},"처음 틀로")),
-    h("details",null,h("summary",{class:"dim"},"직접 입력 넣어 보기 (비우면 예제로 실행)"),h("textarea",{id:"custom",rows:3,spellcheck:false})),
-    h("div",{id:"result","aria-live":"polite"}));
+  const code=h("textarea",{id:"code",spellcheck:false,wrap:"off","aria-label":"Solution.cs",value:store.get(draftKey(),view.template),
+    onkeydown:editorKeys,onscroll:follow,oninput:e=>{store.set(draftKey(),e.target.value);paint()}});
+  const right=h("div",{class:"right"},
+    h("div",{class:"edit"},h("div",{class:"bar"},"Solution.cs"),
+      h("div",{class:"editor"},h("div",{class:"gutter","aria-hidden":"true"},h("pre",{id:"lines"})),
+        h("div",{class:"code-box"},h("pre",{id:"hl","aria-hidden":"true"}),code))),
+    splitter("h","top",()=>right),
+    h("div",{class:"out"},h("div",{class:"bar"},"실행 결과"),
+      h("div",{id:"result","aria-live":"polite"},h("span",{class:"dim"},"실행 결과가 여기에 나온다."))));
+  return [splitter("v","left",()=>$("#main")),right];
+}
+
+/* 테스트 케이스 추가: 매개변수마다 JSON 값 하나 */
+function customCase(){
+  const v=view;
+  return h("details",{id:"custom"},h("summary",{class:"dim"},"+ 테스트 케이스 추가"),
+    v.params.map(([type,name],i)=>h("div",{class:"row"},h("label",null,name+" ("+type+") ",h("input",{class:"arg",placeholder:show(v.ex[0][0][i]).slice(0,40),size:36})))),
+    h("div",{class:"row"},h("label",null,"기댓값 (비워도 된다) ",h("input",{id:"expected",size:28}))));
+}
+function customValue(){
+  const args=[...document.querySelectorAll("#custom .arg")].map(e=>e.value.trim());
+  if(args.every(a=>!a))return null;
+  return {args,expected:$("#expected").value};
+}
+
+function footerBar(){
+  const v=view;
+  return h("footer",null,
+    h("button",{id:"hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("hint",{id:v.id});redraw()})},`힌트 ${v.hints.length}/${v.hintTotal}`),
+    h("button",{id:"review",onclick:review},"내 코드 봐줘"),
+    v.done?null:h("button",{id:"giveup",onclick:()=>{if(confirm("포기하면 정답이 열리고 3일 뒤에 다시 낸다. 포기할까?"))act(async()=>{view=await api("giveup",{id:v.id});await refresh()})}},"포기하고 정답 보기"),
+    h("span",{class:"sp"}),
+    h("button",{id:"reset",onclick:()=>{if(confirm("지금 코드를 지우고 처음 틀로 돌릴까?")){store.set(draftKey(),view.template);$("#code").value=view.template;paint()}}},"초기화"),
+    h("button",{id:"run",title:"Ctrl+Enter",onclick:()=>runCode("run")},"코드 실행"),
+    h("button",{id:"submit",class:"pri",title:"Ctrl+Shift+Enter",onclick:()=>runCode("submit")},"제출 후 채점하기"));
 }
 
 let lastResult="";
+const usage=x=>x.ms===undefined?"":` (${x.ms.toFixed(2)}ms, ${x.mem.toFixed(1)}MB)`;
 function showResult(r,mode){
-  const box=$("#result"),head=h("p",{class:r.verdict==="ok"?"ok":"bad"});
-  const kids=[head];
-  if(r.verdict==="compile"){head.textContent=VERDICT.compile;kids.push(h("pre",null,r.errors))}
+  const box=$("#result"),kids=[];
+  if(r.verdict==="compile")kids.push(h("p",{class:"bad"},VERDICT.compile),h("pre",null,r.errors));
   else if(mode==="submit"){
-    head.textContent=r.verdict==="ok"?`정답. 테스트 ${r.total}개 모두 통과`:`${VERDICT[r.verdict]} · 테스트 ${r.total}개 중 ${r.failed}번에서`;
-    if(r.err)kids.push(h("pre",null,r.err));
+    kids.push(h("p",null,h("b",null,"채점 결과")),h("p",null,"정확성 테스트"));
+    r.results.forEach((x,i)=>{
+      kids.push(h("div",{class:x.verdict==="ok"?"ok":"bad"},`테스트 ${i+1} 〉 `+(x.verdict==="ok"?"통과"+usage(x):x.verdict==="wrong"?"실패"+usage(x):`실패 (${VERDICT[x.verdict]})`)));
+      if(x.err)kids.push(h("pre",null,x.err));
+    });
+    const score=(r.passed/r.total*100).toFixed(1);
+    kids.push(h("p",{class:r.verdict==="ok"?"ok":"bad"},`정확성: ${score} / 100.0 (${r.total}개 중 ${r.passed}개 통과)`));
   }else{
-    head.textContent=r.verdict==="ok"?"실행 통과 (숨은 테스트는 제출로 확인)":VERDICT[r.verdict];
-    r.results.forEach((x,i)=>kids.push(h("h3",null,`${i+1}) ${VERDICT[x.verdict]}`),
-      h("pre",null,"입력\n"+x.input+(x.expected===undefined?"":"\n\n기대\n"+x.expected)+"\n\n내 출력\n"+x.out+(x.err?"\n\n오류\n"+x.err:""))));
+    r.results.forEach((x,i)=>{
+      const extra=i>=view.ex.length;
+      const said=x.verdict==="ok"?(x.expected===undefined?"실행했다. 결괏값 "+x.got:"통과")+usage(x)
+        :x.verdict==="wrong"?`결괏값 ${x.got} 이 기댓값 ${x.expected} 과 다르다`+usage(x):VERDICT[x.verdict];
+      kids.push(h("div",{class:"case"},h("div",null,h("b",null,`테스트 ${i+1}`+(extra?" (추가)":""))),
+        h("div",null,"입력값 〉 "+x.args.join(", ")),x.expected===undefined?null:h("div",null,"기댓값 〉 "+x.expected),
+        x.log?h("div",null,"출력 〉 "+x.log):null,
+        h("div",{class:x.verdict==="ok"?"ok":"bad"},"실행 결과 〉 "+said),x.err?h("pre",null,x.err):null));
+    });
+    kids.push(h("p",{class:r.verdict==="ok"?"ok":"bad"},`${r.total}개 중 ${r.passed}개 성공 (숨은 테스트는 제출로 확인)`));
   }
   lastResult=kids.map(k=>k.textContent).join("\n");
   box.replaceChildren(...kids);
+  box.scrollTop=mode==="submit"?box.scrollHeight:0;
 }
 
 /* 같은 일이 두 번 눌리지 않게 하나씩. 오류는 결과 칸에 보여 준다 */
@@ -199,7 +310,7 @@ async function act(fn){
 function runCode(mode){
   act(async()=>{
     $("#result").replaceChildren(h("p",{class:"dim"},"컴파일하고 실행하는 중…"));
-    const id=view.id,r=await api("run",{id,mode,code:$("#code").value,input:mode==="run"?$("#custom").value:""});
+    const id=view.id,r=await api("run",{id,mode,code:$("#code").value,custom:mode==="run"?customValue():null});
     if(view.id!==id)return;
     showResult(r,mode);
     if(mode==="submit"&&r.verdict==="ok"){const next=await api("problem",{id});Object.assign(view,next);await refresh()}
@@ -216,61 +327,90 @@ function review(){
   });
 }
 
+/* 면접 답 시간. 처음 글자를 친 때부터 보낼 때까지 */
+let started=0,ticking=0;
+const clock=sec=>Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");
+function stopClock(){clearInterval(ticking);ticking=0;started=0}
+function startClock(){
+  if(ticking)return;
+  started=Date.now();
+  ticking=setInterval(()=>{const el=$("#timer");if(el)el.textContent=clock(Math.round((Date.now()-started)/1000))},500);
+}
 function csPane(){
-  const v=view,key="answer:"+v.id+":"+v.round;
-  const ans=h("textarea",{id:"answer",value:store.get(key,""),placeholder:"면접에서 말하듯 내 말로 먼저 적는다",oninput:e=>store.set(key,e.target.value)});
+  const v=view,set=tab,iv=set==="iv",key=(iv?"iv:":"answer:")+v.id+":"+v.round;
+  const ans=h("textarea",{id:"answer",value:store.get(key,""),placeholder:"면접에서 말하듯 내 말로 먼저 적는다",
+    oninput:e=>{store.set(key,e.target.value);if(iv)startClock()}});
   const send=name=>act(async()=>{
     if(ans.value.trim().length<2){$("#cs-result").replaceChildren(h("p",{class:"bad"},"먼저 답을 적는다. 모르면 아는 낱말이라도 적는다."));return}
-    if(name==="cs/grade")$("#cs-result").replaceChildren(h("p",{class:"dim"},"Claude 가 채점하는 중…"));
-    const id=v.id,next=await api(name,{id,text:ans.value});
-    if(view.id===id){view=next;redraw()}
+    if(name==="cs/grade")$("#cs-result").replaceChildren(h("p",{class:"dim"},"Claude 가 읽는 중…"));
+    clearInterval(ticking);ticking=0;
+    const id=v.id,next=await api(name,{id,set,text:ans.value});
+    if(view.id===id&&tab===set){view=next;redraw()}
   });
   return h("section",{id:"cs-pane"},
     h("div",{class:"dim"},v.topic+(v.round>1?" · 복습":"")),h("h2",null,v.q),
-    v.hints.map((t,i)=>h("div",{class:"hint"},`힌트 ${i+1} · ${t}`)),ans,
+    v.hints.map((t,i)=>h("div",{class:"hint"},`힌트 ${i+1} · ${t}`)),
+    iv?h("div",{class:"dim"},"답한 시간 ",h("span",{id:"timer",class:"timer"},"0:00")," · 1분 30초 안이 알맞다"):null,ans,
     h("div",{class:"row"},
-      h("button",{id:"cs-hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("cs/hint",{id:v.id});redraw()})},`힌트 ${v.hints.length}/${v.hintTotal}`),
-      h("button",{id:"cs-grade",class:"pri",onclick:()=>send("cs/grade")},"채점받기"),
-      h("button",{id:"cs-reveal",onclick:()=>send("cs/reveal")},"모범 답만 보기")),
+      v.hintTotal?h("button",{id:"cs-hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("cs/hint",{id:v.id,set});redraw()})},`힌트 ${v.hints.length}/${v.hintTotal}`):null,
+      h("button",{id:"cs-grade",class:"pri",onclick:()=>send("cs/grade")},iv?"피드백 받기":"채점받기"),
+      h("button",{id:"cs-reveal",onclick:()=>send("cs/reveal")},iv?"답 뼈대 보기":"모범 답만 보기")),
     h("div",{id:"cs-result","aria-live":"polite"},
       v.review?h("div",{class:"hint"},h("p",null,v.review)):null,
-      v.answer?[h("h3",null,"모범 답"),h("p",null,v.answer),
-        v.done?h("p",{class:v.ok?"ok":"bad"},v.ok?"맞음으로 적었다":"틀림으로 적었다. 1·3·7일 뒤에 다시 묻는다"):
+      v.answer?[h("h3",null,iv?"답 뼈대":"모범 답"),h("p",null,v.answer),
+        v.done?h("p",{class:v.ok?"ok":"bad"},v.ok?(iv?"괜찮았다고 적었다":"맞음으로 적었다"):"1·3·7일 뒤에 다시 묻는다"):
         h("div",{class:"row"},h("span",{class:"dim"},"내 답은"),
-          h("button",{id:"mark-ok",onclick:()=>mark(true)},"맞았다"),
-          h("button",{id:"mark-no",onclick:()=>mark(false)},"틀렸거나 빠진 게 있다"))]:null));
+          h("button",{id:"mark-ok",onclick:()=>mark(true)},iv?"막힘없이 말했다":"맞았다"),
+          h("button",{id:"mark-no",onclick:()=>mark(false)},iv?"다시 연습할 것":"틀렸거나 빠진 게 있다"))]:null));
 }
-function mark(ok){act(async()=>{const review=view.review;view={...await api("cs/mark",{id:view.id,ok}),review};await refresh()})}
+function mark(ok){act(async()=>{const review=view.review;view={...await api("cs/mark",{id:view.id,set:tab,ok}),review};await refresh()})}
 
-/* 다시 그려도 적던 글과 실행 결과는 남긴다 */
+/* 다시 그려도 적던 글, 실행 결과, 추가한 케이스는 남긴다 */
 function redraw(){
   header();
-  const keep={custom:$("#custom")?.value,result:$("#result")?[...$("#result").childNodes]:[],id:$("#main").dataset.id,nav:$("#nav")?.scrollTop||0};
-  const main=$("#main");
-  main.className=tab==="cs"?"cs":"";
-  main.replaceChildren(sideList(),...(view?(tab==="cs"?[csPane()]:[problemPane(),workPane()]):[h("section",null,h("p",{class:"dim"},"왼쪽에서 문제를 고른다."))]));
+  const main=$("#main"),same=view&&main.dataset.id===view.id;
+  const keep={
+    custom:same&&$("#custom")?$("#custom"):null,
+    result:same&&$("#result")?[...$("#result").childNodes]:null,
+    time:same&&$("#timer")?$("#timer").textContent:"",
+    nav:$("#nav")?.scrollTop||0};
+  if(!same)stopClock();
+  const talk=tab!=="code";
+  main.className=talk?"talk":"code";
+  main.style.setProperty("--left",store.get("left",40)+"%");
+  main.style.setProperty("--top",store.get("top",58)+"%");
+  const empty=h("section",{id:"problem"},h("p",{class:"dim"},talk?"왼쪽에서 질문을 고른다.":"문제 목록에서 문제를 고른다."));
+  main.replaceChildren(sideList(),...(!view?[empty]:talk?[csPane()]:[problemPane(),...workPane(),footerBar()]));
   main.dataset.id=view?.id||"";
-  if(view&&keep.id===view.id&&tab==="code"){$("#custom").value=keep.custom||"";$("#result").replaceChildren(...keep.result)}
+  if(view&&!talk){
+    $("#problem").append(keep.custom||customCase());
+    if(keep.result)$("#result").replaceChildren(...keep.result);
+    paint();
+  }
+  if(keep.time&&$("#timer"))$("#timer").textContent=keep.time;
   $("#nav").scrollTop=keep.nav;
 }
 async function open(id){
   if(busy)return;
   cur[tab]=id;lastResult="";
-  view=await api(tab==="cs"?"cs/get":"problem",{id});
+  view=await api(tab==="code"?"problem":"cs/get",{id,set:tab});
   redraw();
 }
 async function refresh(){S=await api("state");redraw()}
 async function go(t){
   if(busy)return;
-  tab=t;store.set("tab",t);view=null;
+  tab=t;store.set("tab",t);view=null;document.body.classList.remove("list");
   S=await api("state");
-  const list=t==="cs"?S.cs.today:S.today;
+  const list=t==="code"?S.today:S[t].today;
   const id=cur[t]||(list.find(q=>!q.done)||list[0])?.id;
   if(id)await open(id);else redraw();
 }
 $("#tab-code").addEventListener("click",()=>go("code"));
 $("#tab-cs").addEventListener("click",()=>go("cs"));
-$("#per").addEventListener("change",async e=>{S=await api("settings",{[tab==="cs"?"csPerDay":"perDay"]:+e.target.value});redraw()});
+$("#tab-iv").addEventListener("click",()=>go("iv"));
+$("#list").addEventListener("click",()=>{document.body.classList.toggle("list");header()});
+addEventListener("keydown",e=>{if(e.key==="Escape"){document.body.classList.remove("list");if(S)header()}});
+$("#per").addEventListener("change",async e=>{S=await api("settings",{[{code:"perDay",cs:"csPerDay",iv:"ivPerDay"}[tab]]:+e.target.value});redraw()});
 go(tab).catch(e=>$("#main").replaceChildren(h("section",null,h("p",{class:"bad"},e.message))));
 </script>
 </body>

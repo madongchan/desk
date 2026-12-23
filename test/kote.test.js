@@ -11,6 +11,7 @@ process.env.KOTE_DATA = data;
 const core = require('../tools/kote/core.js');
 const { PROBLEMS } = require('../tools/kote/problems.js');
 const { CS } = require('../tools/kote/cs.js');
+const { INTERVIEW } = require('../tools/kote/interview.js');
 const { createServer, judge } = require('../tools/kote/server.js');
 
 // 문제·질문 묶음
@@ -53,11 +54,18 @@ const due = days.map((d, i) => {
 });
 assert.deepStrictEqual(due, ['2026-01-02', '2026-01-05', '2026-01-12', '']);
 
-// 채점
-assert.strictEqual(judge({ code: 0, out: '1 \r\n2\r\n\r\n', why: '' }, '1\n2'), 'ok');
-assert.strictEqual(judge({ code: 0, out: '3', why: '' }, '4'), 'wrong');
-assert.strictEqual(judge({ code: 1, out: '', why: 'time' }, '4'), 'time');
-assert.strictEqual(judge({ code: 1, out: '', why: '' }, '4'), 'runtime');
+// 채점: 결과는 내 출력 뒤 \u0001 다음에 온다
+const out = (value, log = '') => ({ code: 0, out: log + '\u0001' + JSON.stringify([value, 0.1, 20]), why: '' });
+assert.strictEqual(judge(out([1, 2], '찍어 본 값\n'), [1, 2]).verdict, 'ok');
+assert.strictEqual(judge(out([1, 2], '찍어 본 값\n'), [1, 2]).log, '찍어 본 값\n');
+assert.strictEqual(judge(out(3), 4).verdict, 'wrong');
+assert.strictEqual(judge({ code: 1, out: '', why: 'time' }, 4).verdict, 'time');
+assert.strictEqual(judge({ code: 0, out: '', why: '' }, 4).verdict, 'runtime');
+
+// 면접 질문: 저장소에는 흔한 질문만 있고 답 뼈대는 볼트 파일에서 온다
+assert.ok(INTERVIEW.length >= 35);
+assert.strictEqual(new Set(INTERVIEW.map(q => q.id)).size, INTERVIEW.length);
+fs.writeFileSync(path.join(data, '면접 개인.json'), JSON.stringify({ bones: { 'iv-intro': '시험용 뼈대' }, questions: [{ id: 'my-one', topic: '개인', q: '시험용 질문' }] }));
 
 // 서버: 다른 사이트가 부르지 못한다. 정답과 모범 답은 때가 되기 전에 안 나온다
 const server = createServer().listen(0, '127.0.0.1', async () => {
@@ -92,7 +100,16 @@ const server = createServer().listen(0, '127.0.0.1', async () => {
     view = JSON.parse((await api('hint', { id })).text);
     assert.strictEqual(view.hints.length, 1);
     view = JSON.parse((await api('giveup', { id })).text);
-    assert.ok(view.solution.includes('class Program'));
+    assert.ok(view.solution.includes('class Solution'));
+    assert.ok(view.template.includes('answer') && view.params.length);
+
+    assert.strictEqual(state.iv.today.length, 5);
+    assert.strictEqual(state.iv.all.length, INTERVIEW.length + 1);
+    const iv = { id: 'iv-intro', set: 'iv' };
+    assert.strictEqual(JSON.parse((await api('cs/get', iv)).text).answer, null);
+    assert.ok(JSON.parse((await api('cs/reveal', { ...iv, text: '내 답' })).text).answer.includes('시험용 뼈대'));
+    assert.strictEqual(JSON.parse((await api('cs/mark', { ...iv, ok: false })).text).done, true);
+    assert.ok(JSON.parse((await api('cs/reveal', { id: 'my-one', set: 'iv', text: '내 답' })).text).answer.includes('직접 채우기'));
 
     const csId = state.cs.today[0].id;
     assert.strictEqual(JSON.parse((await api('cs/get', { id: csId })).text).answer, null);
