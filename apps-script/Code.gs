@@ -13,7 +13,7 @@
  */
 
 const TZ = 'Asia/Seoul';
-const VERSION = '2026-12-23';
+const VERSION = '2026-12-23b';
 const WORK_FILE = '작업 목록.json';   // PC의 tools/sync-vault.js가 쓰는 파일. 서버는 읽기만 한다
 const DOC_FILE = '문서 목록.json';    // 문서 탭: 같은 프로그램이 볼트 전체를 훑어 쓴다(노트 경로와 노트끼리의 링크)
 const GIT_FILE = '작업 내역.md';   // PC의 tools/sync-git.js가 쓰는 파일. 서버는 읽기만 한다
@@ -133,7 +133,7 @@ function findFile_(folder, name) {
 
 /** 없으면 null. */
 // 묶음에 넣을 수 있는 동작: 화면의 저장 줄이 보내는 것들
-const BATCHABLE = ['add', 'update', 'trash', 'catDelete', 'habitToggle', 'memoToTask', 'eventAdd', 'mailAct'];
+const BATCHABLE = ['add', 'update', 'trash', 'restore', 'catDelete', 'habitToggle', 'memoToTask', 'eventAdd', 'mailAct'];
 function cidKey_(c) { return typeof c === 'string' && /^[A-Za-z0-9-]{8,40}$/.test(c) ? 'cid:' + c : null; }
 
 // 묶음(batch) 동안은 노트 파일을 드라이브 대신 여기서 읽고 고친다. 묶음이 끝나면 바뀐 파일만 한 번씩 쓴다
@@ -569,6 +569,27 @@ const ACTIONS = {
       writeText_(folder, TRASH, bin + '%% ' + ymd_(new Date()) + ' ' + KINDS[a.kind].file + '에서 지움 %%\n' + k.block);
       writeText_(folder, KINDS[a.kind].file, k.text);
       return { id: a.id };
+    });
+  },
+
+  /** 「되돌리기」: 휴지통 노트에서 그 건을 빼서 원래 노트 끝에 다시 붙인다. 그 노트에서 지운 것만 옮긴다. */
+  restore: function (a, folder) {
+    checkKind_(a.kind);
+    return withLock_(function () {
+      const bin = splitLines_(readText_(folder, TRASH) || '');
+      const f = find_(bin.lines, a.id);
+      // 지울 때 붙인 머리말이 항목 줄 바로 위에 있다. 어느 노트에서 지운 것인지 보고 함께 뺀다
+      if ((bin.lines[f.start - 1] || '').indexOf(' ' + KINDS[a.kind].file + '에서 지움 %%') < 0) throw new Error(NOT_FOUND);
+      const block = bin.lines.splice(f.start - 1, f.end - f.start + 1).slice(1);
+      let text = open_(folder, a.kind);
+      // 원래 노트를 먼저 쓴다. 중간에 끊겨 두 곳에 남았으면 다시 보낼 때 휴지통에서만 뺀다
+      if (!rows_(text, a.kind).some(function (r) { return r.id === a.id; })) {
+        const nl = splitLines_(text).eol;
+        text += (text && !/\n$/.test(text) ? nl : '') + block.join(nl) + nl;
+        writeText_(folder, KINDS[a.kind].file, text);
+      }
+      writeText_(folder, TRASH, join_(bin));
+      return one_(text, a.kind, a.id);
     });
   },
 

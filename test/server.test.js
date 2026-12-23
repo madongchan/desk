@@ -286,6 +286,20 @@ const k1 = post('add', { kind: 'tasks', fields: { t: '다시 보낸 업무' }, c
 assert.strictEqual(k1.id, k2.id);
 assert.strictEqual((text('할 일.md').match(/다시 보낸 업무/g) || []).length, 1);
 post('trash', { kind: 'tasks', id: k1.id });
+// 되돌리기: 지운 건을 휴지통에서 빼서 원래 노트에 다시 붙인다(손으로 쓴 줄까지). 휴지통의 다른 건은 그대로다
+const z1 = post('add', { kind: 'tasks', fields: { t: '되살릴 업무', detail: '세부 줄' } }).data.id;
+const z2 = post('add', { kind: 'tasks', fields: { t: '지운 채로 둘 업무' } }).data.id;
+post('trash', { kind: 'tasks', id: z1 }); post('trash', { kind: 'tasks', id: z2 });
+assert.strictEqual(post('restore', { kind: 'memo', id: z1 }).ok, false);   // 다른 노트에서 지운 건은 옮기지 않는다
+r = post('restore', { kind: 'tasks', id: z1 });
+assert.deepStrictEqual([r.ok, r.data.t, r.data.detail], [true, '되살릴 업무', '세부 줄']);
+assert.ok(text('할 일.md').includes('^' + z1) && !text('휴지통.md').includes('^' + z1) && text('휴지통.md').includes('^' + z2));
+assert.strictEqual((text('휴지통.md').match(/할 일\.md에서 지움/g) || []).length, (text('휴지통.md').match(/할 일\.md에서 지움 %%\r?\n- \[/g) || []).length);   // 머리말만 남지 않는다
+assert.strictEqual(post('restore', { kind: 'tasks', id: z1 }).ok, false);
+r = post('batch', { ops: [{ cid: 'batch-rs01', a: 'restore', x: { kind: 'tasks', id: z2 } }, { cid: 'batch-rs02', a: 'trash', x: { kind: 'tasks', id: z2 } }] });
+assert.deepStrictEqual(r.data.results.map(x => x.ok), [true, true]);
+post('trash', { kind: 'tasks', id: z1 });
+
 // 묶음: 쌓인 저장 여러 건을 한 번의 요청으로. 파일마다 한 번만 쓰고, 일마다 결과(또는 오류)를 돌려준다. 한 건이 거절돼도 나머지는 적힌다
 const tf = fileOf('할 일.md'), tfSet = tf.setContent;
 let writes = 0; tf.setContent = v => { writes++; return tfSet(v); };
