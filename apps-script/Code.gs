@@ -13,7 +13,7 @@
  */
 
 const TZ = 'Asia/Seoul';
-const VERSION = '2026-12-01c';
+const VERSION = '2026-12-23';
 const WORK_FILE = '작업 목록.json';   // PC의 tools/sync-vault.js가 쓰는 파일. 서버는 읽기만 한다
 const DOC_FILE = '문서 목록.json';    // 문서 탭: 같은 프로그램이 볼트 전체를 훑어 쓴다(노트 경로와 노트끼리의 링크)
 const GIT_FILE = '작업 내역.md';   // PC의 tools/sync-git.js가 쓰는 파일. 서버는 읽기만 한다
@@ -342,6 +342,17 @@ function readList_(folder, name) {
   return f ? { text: f.getBlob().getDataAsString('UTF-8'), ver: f.getLastUpdated().toISOString() } : { text: null, ver: '' };
 }
 
+/** 데이터 폴더의 노트(.md) 가운데 가장 최근에 고친 시각. 글은 읽지 않는다. 화면이 밖(옵시디언, Claude)에서 고친 것을 알아채는 데 쓴다. */
+function dataVer_(folder) {
+  const it = folder.getFiles();
+  let max = 0;
+  while (it.hasNext()) {
+    const f = it.next();
+    if (/\.md$/i.test(f.getName())) max = Math.max(max, f.getLastUpdated().getTime());
+  }
+  return new Date(max).toISOString();
+}
+
 /** 볼트 폴더. 데이터 폴더(desk)의 바로 위다. */
 function vault_(folder) {
   const it = folder.getParents();
@@ -409,6 +420,7 @@ const ACTIONS = {
   load: function (a, folder) {
     const today = ymd_(new Date());
     const since = addDays_(today, -60);
+    const dataVer = dataVer_(folder); // 읽기 전에 잰다. 읽는 사이에 바뀌면 다음 확인 때 다시 읽힌다
     const texts = withLock_(function () {
       const t = {};
       ['tasks', 'memo', 'habit', 'att', 'leave', 'job', 'doc', 'cat'].forEach(function (k) { t[k] = open_(folder, k); });
@@ -416,7 +428,7 @@ const ACTIONS = {
     });
     const work = attendance_(rows_(texts.att, 'att'), rows_(texts.leave, 'leave'), today);
     const out = {
-      today: today, at: new Date().toISOString(), account: account_(), notion: true, v: VERSION,
+      today: today, at: new Date().toISOString(), dataVer: dataVer, account: account_(), notion: true, v: VERSION,
       // 안 끝난 일 전부 + 최근 60일에 끝낸 일 + 포트폴리오 표시. 나머지 끝낸 일은 history가 준다.
       // 끝낸 날(완료일)로 센다. 없으면 날짜로, 둘 다 없으면(손으로 체크한 날짜 없는 일) 보여 준다
       tasks: rows_(texts.tasks, 'tasks').filter(function (t) {
@@ -572,10 +584,10 @@ const ACTIONS = {
       imgs: idx.imgs || [], imgM: idx.imgM || {}, ver: idx.ver };   // 그림 탭: 노트에 넣지 않은 그림까지. imgM은 그림을 고친 시각(화면 캐시가 낡았는지 가린다)
   },
 
-  /** 작업 목록과 문서 목록의 판(드라이브에서 고친 시각)만. 화면이 몇십 초마다 물어 바뀌었을 때만 목록을 다시 받는다. 파일을 읽지 않아 가볍다. */
+  /** 작업 목록, 문서 목록, 데이터 노트의 판(드라이브에서 고친 시각)만. 화면이 20초마다 물어 바뀌었을 때만 다시 받는다. 파일을 읽지 않아 가볍다. */
   listVer: function (a, folder) {
     const ver = function (name) { const f = findFile_(folder, name); return f ? f.getLastUpdated().toISOString() : ''; };
-    return { works: ver(WORK_FILE), docs: ver(DOC_FILE) };
+    return { works: ver(WORK_FILE), docs: ver(DOC_FILE), data: dataVer_(folder) };
   },
 
   /** 노트 하나의 글(작업 탭, 문서 탭). 볼트의 .md만, 데이터 폴더와 숨김 폴더는 빼고 읽는다(vaultOk_). 읽기만 한다. */

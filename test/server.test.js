@@ -406,7 +406,14 @@ assert.deepStrictEqual(post('docs', {}).data, { at: 'T', ver: new Date(0).toISOS
 // 목록의 판: 파일을 읽지 않고 드라이브에서 고친 시각만 준다. 목록 파일이 없으면 빈 글자
 dfile.getLastUpdated = () => new Date('2026-11-27T07:40:00Z');
 dfile.getBlob = () => { throw new Error('판만 물을 때는 글을 읽지 않는다'); };
-assert.deepStrictEqual(post('listVer', {}).data, { works: new Date(0).toISOString(), docs: '2026-11-27T07:40:00.000Z' });
+const lv = post('listVer', {}).data;
+assert.deepStrictEqual([lv.works, lv.docs], [new Date(0).toISOString(), '2026-11-27T07:40:00.000Z']);
+// data: 데이터 폴더 노트(.md)를 가장 최근에 고친 시각. load도 같은 값을 실어 화면이 둘을 견준다
+const pnote = root._files.find(f => f.getName() === '급여.md');
+pnote.getLastUpdated = () => new Date('2099-01-01T00:00:00Z');
+assert.strictEqual(post('listVer', {}).data.data, '2099-01-01T00:00:00.000Z');
+assert.strictEqual(post('load', {}).data.dataVer, '2099-01-01T00:00:00.000Z');
+pnote.getLastUpdated = () => new Date(0);
 root._files.splice(root._files.indexOf(dfile), 1);
 assert.strictEqual(post('listVer', {}).data.docs, '');
 r = post('workImg', { path: 'entities/게임/Docs/구조.svg' });
