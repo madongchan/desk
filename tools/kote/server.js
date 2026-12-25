@@ -69,12 +69,12 @@ function ivItems() {
   const mine = readData('면접 개인.json', {});
   return [...INTERVIEW, ...(mine.questions || [])].map(q => ({
     ...q, stage: 1, hints: q.hints || [],
-    a: (q.a ? '답에 넣을 것\n' + q.a + '\n\n' : '') + '내 답 개요\n' + (mine.bones?.[q.id] || '직접 채우기: 볼트 desk/코테/면접 개인.json 의 bones.' + q.id)
+    a: (q.a ? '답에 넣을 것\n' + q.a + '\n\n' : '') + '내 답 개요\n' + (mine.bones?.[q.id] || '직접 채우기: 볼트 desk/코테/면접 개인.json 의 bones.' + q.id + ' 에 적으면 여기에 나온다')
   }));
 }
 const items = set => set === 'iv' ? ivItems() : csItems();
 const setOf = b => b.set === 'iv' || b.iv ? 'iv' : 'cs';
-const localDate = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const localDate = (at = Date.now()) => new Date(at - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 // ── C# 컴파일과 실행 ──
 function run(cmd, args, { input = '', cwd, env, timeout }) {
@@ -538,7 +538,7 @@ function csView(s, q, set) {
   return {
     id: q.id, topic: q.topic, q: q.q, hints: q.hints.slice(0, r.hints || 0), hintTotal: q.hints.length,
     done: !!r.done, ok: !!r.ok, round: r.round || 1, answer: r.shown || r.done ? q.a : null,
-    verdict: r.verdict || '', follow: r.follow || '', why: s[set].day.why?.[q.id] || ''
+    verdict: r.verdict || '', follow: r.follow || '', review: r.review || '', why: s[set].day.why?.[q.id] || ''
   };
 }
 
@@ -566,7 +566,7 @@ const API = {
   more: b => update(s => ({ id: b.gr ? core.more(s.gr, skill.order(s, LISTS(), 'gr').list) : b.cs || b.iv ? core.more(s[setOf(b)], skill.order(s, LISTS(), setOf(b)).list) : core.more(s.code, skill.order(s, LISTS(), 'code').list) })),
   problem: b => update(s => {
     const q = problemOf(b.id), r = core.rec(s.code, q.id);
-    if (!r.done) r.start ||= Date.now();
+    if (!r.done && (!r.start || localDate(r.start) !== localDate())) r.start = Date.now();
     return problemView(s, q);
   }),
   frame: b => update(s => { helped(s, b.kind, b.id, b.task, 'frame'); return { ok: true }; }),
@@ -693,13 +693,14 @@ const API = {
     return update(s => {
       const r = core.rec(s[set], q.id);
       r.shown = true;
+      r.review = review;
       if (follow) {
         if (verdict === '맞음') { r.deep = true; if (r.done && r.ok) r.score = 3; }
       } else {
         r.verdict = verdict;
         r.follow = /꼬리 질문\s*:\s*(.+)/.exec(review)?.[1].trim() || '';
       }
-      return { ...csView(s, q, set), review };
+      return csView(s, q, set);
     });
   },
   'cs/mark': b => update(s => {

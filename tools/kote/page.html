@@ -77,13 +77,13 @@ main.code{display:grid;grid-template-columns:var(--left,40%) 6px minmax(0,1fr);g
 .case div{white-space:pre-wrap;word-break:break-all}
 .pass{display:flex;gap:14px;align-items:center;background:var(--green);color:var(--win);border-radius:14px;padding:14px 18px;margin:0 0 14px;font:700 20px/1.3 var(--font)}
 .pass b{font-size:30px}
-footer{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:10px 88px 10px 16px;border-top:1px solid var(--line);background:var(--win)}
+footer{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);background:var(--win)}
 footer .sp{flex:1}
 footer button{padding:10px 18px}
 footer button.pri{padding:10px 30px}
 table{border-collapse:collapse;margin:6px 0;max-width:100%;display:block;overflow:auto}
 th,td{border:1px solid var(--line);padding:6px 14px;font:14px Consolas,monospace;text-align:left;vertical-align:top;max-width:220px;word-break:break-all}
-th{background:var(--sunk)}
+th{background:var(--sunk);font-family:var(--font)}
 main>nav{display:none;position:absolute;inset:0 auto 0 0;width:300px;z-index:6;box-shadow:0 8px 32px rgba(0,0,0,.25)}
 body.list main>nav{display:block}
 
@@ -98,17 +98,14 @@ main.lesson,main.sheet,main.talk{display:block;overflow:auto;padding:32px 24px 9
 .page pre{font-size:15px;line-height:1.7;max-height:none;background:var(--pop)}
 button.cta{font-size:22px;padding:18px 56px;border-radius:16px}
 
-.home{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:stretch}
-.hero{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;min-height:300px}
+.today-foot{display:flex;gap:10px 24px;flex-wrap:wrap;align-items:center;justify-content:center;margin:0 0 12px;font-size:14px}
+.hero{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;min-height:300px;width:100%}
 .hero .kind{color:var(--blue);background:var(--blue-soft);border-radius:20px;padding:4px 16px;font-weight:700;font-size:15px}
 .hero h1{font-size:36px;line-height:1.3;margin:18px 0 8px;text-wrap:balance}
 .hero .reason{color:var(--fg2);font-size:18px;margin:0 0 6px}
 .hero .cta{margin-top:24px}
-.side-card{display:flex;flex-direction:column;gap:14px}
-.side-card b{font-size:18px}
-.side-card label{margin-top:auto;display:grid;gap:6px;font-size:14px;color:var(--fg3)}
-.side-card select{width:100%;font-size:14px}
 body.testing header .tabs,body.testing #list,body.testing #ask-open,body.testing #ask{display:none}
+body.testing header::before{content:"판정 시험";font-weight:700}
 body.testing.asking{grid-template-columns:minmax(0,1fr)}
 .exam-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
 .exam-time{font:700 30px/1 var(--num);font-variant-numeric:tabular-nums}
@@ -121,8 +118,8 @@ body.testing.asking{grid-template-columns:minmax(0,1fr)}
 .block table{display:table;width:100%}
 .block td,.block th{font-family:var(--font);max-width:none;word-break:keep-all}
 .block li{margin:4px 0}
-.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0;counter-reset:n}
-.flow button{display:flex;gap:14px;align-items:center;text-align:left;background:var(--pop);border:2px solid var(--line);border-radius:16px;padding:14px 18px}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:20px 0;counter-reset:n}
+.flow button{display:flex;gap:14px;align-items:center;text-align:left;background:var(--pop);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
 .flow button:hover{border-color:var(--blue)}
 .flow i{font:700 18px/1 var(--num);width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--fill)}
 .flow span{display:grid;line-height:1.35}
@@ -138,7 +135,7 @@ body.testing.asking{grid-template-columns:minmax(0,1fr)}
 .steps .card{padding:16px}
 .steps h3{margin:0 0 8px}
 .steps button{display:block;width:100%;text-align:left;background:transparent;font-weight:400;padding:6px 8px}
-.why{font-size:14px;color:var(--fg3);margin:0 8px 6px 32px}
+.why{font-size:14px;color:var(--fg3);margin:6px 8px 0}
 
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .tile{display:flex;gap:24px;align-items:center;text-align:left;background:var(--pop);border:2px solid var(--line);border-radius:20px;padding:28px;min-height:190px}
@@ -157,16 +154,14 @@ body.testing.asking{grid-template-columns:minmax(0,1fr)}
 .sheets article{break-inside:avoid;margin:0 0 16px}
 .sheets h3{margin:0 0 6px}
 .sheets pre{max-height:none;margin:0;background:var(--pop)}
-#next-bar{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:7;display:flex;gap:18px;align-items:center;width:max-content;max-width:calc(100% - 40px);background:var(--pop);border:3px solid var(--green);border-radius:20px;padding:18px 22px;box-shadow:0 18px 50px rgba(0,0,0,.3)}
-#next-bar i{font:700 30px/1 var(--font);width:54px;height:54px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--green);color:var(--win)}
-#next-bar span{font-size:18px;font-weight:700;max-width:420px}
-#next-now{font-size:20px;padding:14px 36px}
+#next-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 14px;background:var(--pop);border:2px solid var(--green);border-radius:14px;padding:12px 16px;font:16px/1.5 var(--font)}
+#next-bar i{font:700 20px/1 var(--font);width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--green);color:var(--win)}
+#next-bar span{flex:1;min-width:200px;font-weight:700}
+#next-now{padding:10px 24px}
 
-#ask-open{position:fixed;right:16px;bottom:7px;z-index:5;width:54px;height:54px;border-radius:50%;padding:0;font-size:24px;background:var(--pop);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.22)}
+#ask-open[aria-expanded="true"]{background:var(--blue-soft);color:var(--blue);font-weight:700}
 body.asking{grid-template-columns:minmax(0,1fr) 340px}
 body.asking header{grid-column:1/-1}
-body.asking #ask-open{display:none}
-body.asking footer{padding-right:16px}
 #ask{display:none}
 body.asking #ask{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--win)}
 #ask .bar{display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -182,10 +177,11 @@ body.asking #ask{display:flex;flex-direction:column;min-height:0;border-left:1px
 .talk-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
 .talk-grid h2{font-size:24px}
 #answer{min-height:260px;resize:vertical}
+#cs-pane>#problem{background:var(--pop);padding:24px}
 .timer{font-variant-numeric:tabular-nums}
-@media (max-width:1100px){.grades,.home,.talk-grid{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1100px){.grades,.talk-grid{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .phone{display:none;padding:24px}
-@media (max-width:820px){main,header,#ask-open,body.asking #ask{display:none}.phone{display:block}body,body.asking{display:block}}
+@media (max-width:820px){main,header,body.asking #ask{display:none}.phone{display:block}body,body.asking{display:block}}
 </style>
 </head>
 <body>
@@ -195,8 +191,9 @@ body.asking #ask{display:flex;flex-direction:column;min-height:0;border-left:1px
     <button id="tab-pick">골라서 풀기</button>
     <button id="tab-me">내 실력</button>
   </div>
-  <button id="list" aria-expanded="false">☰ 문제 목록</button>
+  <button id="list" aria-expanded="false">문제 목록</button>
   <span class="sp"></span>
+  <button id="ask-open" aria-expanded="false">물어보기</button>
   <details id="more"><summary aria-label="설정">⋯</summary><div>
     <label>테마 <select id="theme"><option value="system">시스템</option><option value="light">라이트</option><option value="dark">다크</option></select></label>
     <button id="quit" title="뒤에서 도는 도우미를 끝낸다">도우미 끄기</button>
@@ -211,7 +208,6 @@ body.asking #ask{display:flex;flex-direction:column;min-height:0;border-left:1px
     <div class="row"><button id="ask-easy">더 쉽게 설명해 줘</button><span style="flex:1"></span><button id="ask-send">보내기</button></div>
   </div>
 </aside>
-<button id="ask-open" aria-expanded="false" aria-label="물어보기" title="물어보기">💬</button>
 <div class="phone">이 화면은 PC에서만 쓴다. 코드를 컴파일하는 도우미가 PC에서 돈다.</div>
 <script>
 "use strict";
@@ -284,17 +280,18 @@ function sideList(){
     mark(q)+(tab==="code"?q.title:q.q),
     talk?h("div",{class:"meta"},q.topic+(q.round>1?" · 복습":"")):q.round>1?h("span",{class:"meta"}," 복습"):null);
   const groups=kind!=="code"?[...new Set(data.all.map(q=>q.topic))].map(t=>[t,data.all.filter(q=>q.topic===t)]):S.stages.map((n,i)=>[(i+1)+". "+n,data.all.filter(q=>q.stage===i+1)]);
-  return h("nav",{id:"nav"},tab==="gr"?h("button",{id:"sheet",onclick:openSheet},"▤ 한 장 요약"):null,h("h3",null,"오늘 "+data.today.filter(q=>q.done).length+" / "+data.today.length),data.today.map(item),
-    h("button",{class:"dim",onclick:async()=>{const r=await api("more",{[tab]:true});await refresh();if(r.id)open(r.id)}},"+ 하나 더 받기"),
+  return h("nav",{id:"nav"},tab==="gr"?h("button",{id:"sheet",onclick:openSheet},"한 장 요약"):null,h("h3",null,"오늘 "+data.today.filter(q=>q.done).length+" / "+data.today.length),data.today.map(item),
+    h("button",{class:"dim",onclick:async e=>{const b=e.currentTarget,r=await api("more",{[tab]:true});if(!r.id){b.textContent="더 받을 것이 없다";b.disabled=true;return}await refresh();open(r.id)}},"+ 하나 더 받기"),
     groups.map(([n,list])=>h("details",{id:"g-"+n,open:openGroups.has(n),ontoggle:e=>e.target.open?openGroups.add(n):openGroups.delete(n)},h("summary",null,n),list.map(item))));
 }
 const openGroups=new Set();
 
 function header(){
   const solving=["code","gr","cs","iv"].includes(tab);
-  for(const k of ["today","pick","me"])$("#tab-"+k).toggleAttribute("aria-current",tab===k||k==="pick"&&solving);
+  const mine=solving&&(tab==="gr"&&cur.gr==="warmup"||!!S.progress.steps.find(s=>s.key===tab)?.items.some(i=>i.id===cur[tab]));
+  for(const k of ["today","pick","me"])$("#tab-"+k).toggleAttribute("aria-current",tab===k||solving&&k===(mine?"today":"pick"));
   document.body.classList.toggle("solve",solving);
-  $("#list").textContent=tab==="gr"?"☰ 단원 목록":"☰ 문제 목록";
+  $("#list").textContent=tab==="gr"?"단원 목록":"문제 목록";
   $("#list").setAttribute("aria-expanded",document.body.classList.contains("list"));
 }
 
@@ -332,6 +329,7 @@ function editorKeys(e){
   const el=e.target;
   if(e.isComposing)return;
   if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runCode(e.shiftKey?"submit":"run");return}
+  if(e.key==="Escape"){el.blur();return}
   const before=el.value.slice(0,el.selectionStart),line=before.slice(before.lastIndexOf("\n")+1);
   if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();insert("    ")}
   else if(e.key==="Enter"){e.preventDefault();insert("\n"+line.match(/^ */)[0]+(line.trimEnd().endsWith("{")?"    ":""))}
@@ -381,8 +379,8 @@ function problemPane(){
     h("h2",null,v.title),h("div",{class:"dim"},v.stage+"단계 · "+S.stages[v.stage-1]+(v.round>1?" · 다시 풀기":"")+" · "+v.depth),
     v.why?h("div",{class:"dim"},"나온 까닭: "+v.why):null,
     v.depth==="섞기"&&v.started?h("div",{class:"dim"},"목표 "+v.minutes+"분 · 지난 시간 ",h("span",{id:"limit",class:"timer"},elapsed(v.started))):null,
-    h("div",{class:"row"},
-      h("select",{id:"mode","aria-label":"푸는 방식",value:io?"io":"fn",onchange:e=>{io=e.target.value==="io";store.set("mode",e.target.value);lastResult="";view.redrawn=true;$("#main").dataset.id="";redraw()}},
+    h("label",{class:"row"},"푸는 방식",
+      h("select",{id:"mode",value:io?"io":"fn",onchange:e=>{io=e.target.value==="io";store.set("mode",e.target.value);lastResult="";view.redrawn=true;$("#main").dataset.id="";redraw()}},
         h("option",{value:"fn",selected:!io},"함수형 (프로그래머스)"),h("option",{value:"io",selected:io},"입출력형 (직접 읽고 출력)"))),
     h("h3",null,"문제 설명"),h("p",null,v.desc),
     spec(v,io),frameBox(io?v.ioFrame:v.frame),
@@ -399,7 +397,7 @@ function problemPane(){
 }
 
 function workPane(){
-  const code=h("textarea",{id:"code",spellcheck:false,wrap:"off","aria-label":"Solution.cs",value:store.get(draftKey(),""),placeholder:"빈 화면이다. using 부터 직접 친다.",
+  const code=h("textarea",{id:"code",spellcheck:false,wrap:"off","aria-label":"Solution.cs",value:store.get(draftKey(),""),placeholder:"빈 화면이다. using 부터 직접 친다.",title:"Esc 를 누르면 Tab 으로 편집기를 벗어난다",
     onkeydown:editorKeys,onscroll:follow,oninput:e=>{store.set(draftKey(),e.target.value);paint()}});
   const right=h("div",{class:"right"},
     h("div",{class:"edit"},h("div",{class:"bar"},(tab==="gr"?task().kind==="io":io)?"Program.cs":"Solution.cs"),
@@ -414,9 +412,10 @@ function workPane(){
 /* 테스트 케이스 추가: 매개변수마다 JSON 값 하나 */
 function customCase(){
   const v=view;
+  const kept=name=>{const key="case:"+v.id+":"+name;return {value:store.get(key,""),oninput:e=>store.set(key,e.target.value)}};
   return h("details",{id:"custom"},h("summary",{class:"dim"},"+ 테스트 케이스 추가"),
-    v.params.map(([type,name],i)=>h("div",{class:"row"},h("label",null,name+" ("+type+") ",h("input",{class:"arg",placeholder:show(v.ex[0][0][i]).slice(0,40),size:36})))),
-    h("div",{class:"row"},h("label",null,"기댓값 (비워도 된다) ",h("input",{id:"expected",size:28}))));
+    v.params.map(([type,name],i)=>h("div",{class:"row"},h("label",null,name+" ("+type+") ",h("input",{class:"arg",placeholder:show(v.ex[0][0][i]).slice(0,40),size:36,...kept("arg"+i)})))),
+    h("div",{class:"row"},h("label",null,"기댓값 (비워도 된다) ",h("input",{id:"expected",size:28,...kept("expected")}))));
 }
 function customValue(){
   const args=[...document.querySelectorAll("#custom .arg")].map(e=>e.value.trim());
@@ -427,9 +426,9 @@ function customValue(){
 function footerBar(){
   const v=view;
   return h("footer",null,
-    h("button",{id:"hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("hint",{id:v.id});redraw()})},`힌트 ${v.hints.length}/${v.hintTotal}`),
+    h("button",{id:"hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("hint",{id:v.id});redraw();[...document.querySelectorAll("#problem .hint:not(#coach .hint)")].pop()?.scrollIntoView({block:"nearest"})})},`힌트 ${v.hints.length}/${v.hintTotal}`),
     h("button",{id:"review",onclick:review},"내 코드 봐줘"),
-    v.done?null:h("button",{id:"giveup",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 정답이 열리고 3일 뒤 다시"))act(async()=>{const was=isDone();view=await api("giveup",{id:v.id});await finished(was,false)})}},"포기하고 정답 보기"),
+    v.done?null:h("button",{id:"giveup",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 정답이 열리고 3일 뒤 다시"))act(async()=>{const was=isDone();view=await api("giveup",{id:v.id});await finished(was)})}},"포기하고 정답 보기"),
     h("span",{class:"sp"}),
     h("button",{id:"reset",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 지금 코드를 지운다"))resetCode()}},"초기화"),
     h("button",{id:"run",title:"Ctrl+Enter",onclick:()=>runCode("run")},"코드 실행"),
@@ -478,7 +477,7 @@ function moveStep(n){
   const i=view.step+n;
   if(i<0)return;
   if(i>=stepCount()){goNext();return}
-  cancelNext();view.step=i;lastResult="";redraw();
+  cancelNext();view.step=i;lastResult="";redraw();$("#main").scrollTop=0;$("#code")?.focus({preventScroll:true});
 }
 /* 예제는 뜻을 알아야 하는 줄만 보인다. 틀(using, class)은 using 단원과 입출력 단원에서만 보인다 */
 const shortExample=v=>{
@@ -513,7 +512,7 @@ function unitPane(){
     h("p",{class:"big"},x.q),
     spec(x,x.kind==="io"),frameBox(x.frame),
     x.kind==="io"?x.cases.map(([input,out],i)=>[input?[h("h3",null,"입력 "+(i+1)),h("pre",null,input)]:null,h("h3",null,"이렇게 출력해야 한다"),h("pre",null,out)])
-      :[h("h3",null,"이렇게 나와야 한다"),h("table",null,h("tr",null,x.params.map(([,n])=>h("th",null,n+" 에")),h("th",null,"return")),
+      :[h("h3",null,"이렇게 나와야 한다"),h("table",null,h("tr",null,x.params.map(([,n])=>h("th",null,n)),h("th",null,"return")),
           x.cases.map(([args,out])=>h("tr",null,args.map(a=>h("td",null,cell(a))),h("td",null,cell(out)))))],
     x.solution?h("details",{},h("summary",null,"정답 코드"),h("pre",null,x.solution)):null,
     h("details",{},h("summary",null,"설명 다시 보기"),lesson(v)));
@@ -533,7 +532,7 @@ async function openSheet(){
   cancelNext();
   const {units}=await api("gr/sheet");
   tab="gr";view=null;document.body.classList.remove("list");header();
-  const main=$("#main");main.className="sheet";main.dataset.id="";
+  const main=$("#main");main.className="sheet";main.dataset.id="";main.scrollTop=0;
   main.replaceChildren(sideList(),h("h2",null,"C# 코테 문법 한 장"),
     h("div",{class:"sheets"},units.map(u=>h("article",null,h("h3",null,h("button",{onclick:()=>{cur.gr=u.id;open(u.id)}},u.title)),h("pre",null,u.sheet)))));
 }
@@ -561,8 +560,8 @@ function itemRow(x){
   const title=cs?h("details",null,h("summary",null,x.title),h("ul",null,x.points.map(([p,hit])=>h("li",{class:hit===true?"ok":hit===null&&x.answer?"dim":"bad"},(hit===true?"○ ":hit===null&&x.answer?"· ":"✗ ")+p))),h("p",{class:"dim"},x.answer?"내 답: "+x.answer:"답하지 않았다")):x.title;
   return [PART[x.section]+(x.section==="code"?" "+x.level+"단계":""),title,got,clock(x.secs)+" / "+clock(x.limit)];
 }
-function startButton(r,label){
-  return h("button",{id:"exam-start",class:"pri cta",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 시작하면 시간이 흐른다"))startExam()}},label);
+function startButton(r,label,strong=true){
+  return h("button",{id:"exam-start",class:strong?"pri cta":"",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 시작하면 시간이 흐른다"))startExam()}},label);
 }
 async function startExam(){
   try{exam=(await api("assess/start")).current;S=await api("state");tab="assess";drawExam()}
@@ -576,7 +575,7 @@ async function openSkill(warn){
   S=await api("state");
   if(r.current){exam=r.current;tab="assess";drawExam();return}
   tab="me";view=null;document.body.classList.remove("list","testing");header();
-  const main=$("#main");main.className="lesson";main.dataset.id="";
+  const main=$("#main");main.className="lesson";main.dataset.id="";main.scrollTop=0;
   const last=r.history[r.history.length-1];
   const rules=h("section",{class:"card block"},h("h3",null,"시험 방식"),h("ul",null,
     h("li",null,"약 40~60분. 코테 4문제, 문법 3문제, CS 8문항. 연습에 나온 적 없는 문제만 내고, 한 번 낸 문제는 다시 내지 않는다."),
@@ -599,11 +598,12 @@ async function openSkill(warn){
       ...(last.scores.cs===null?[h("button",{id:"regrade",class:"pri",onclick:e=>{e.currentTarget.disabled=true;api("assess/regrade",{id:last.id}).then(x=>openSkill(x.warn))}},"CS 다시 채점")]:[]),
       h("section",{class:"card block"},h("h3",null,"문항별 근거 · 표시: "+marks(last.flags)),table(["영역","문제","결과","걸린 시간 / 제한"],last.items.map(itemRow))),
       h("section",{class:"card block"},h("h3",null,"추이"),table(["날짜","코테","문법","CS","표시"],r.history.slice().reverse().map(x=>[x.date,gradeText(x,"code"),gradeText(x,"grammar"),gradeText(x,"cs"),marks(x.flags)]))),
-      h("section",{class:"card hero block"},h("p",{class:"reason"},r.today>=r.next?"다시 판정할 때가 됐다.":"다시 판정은 "+r.next+" 이후를 권한다. 그 전 결과는 연습 효과를 보기 어렵다."),startButton(r,"다시 판정")),
+      h("section",{class:"card hero block"},h("p",{class:"reason"},r.today>=r.next?"다시 판정할 때가 됐다.":"다시 판정은 "+r.next+" 이후를 권한다. 그 전 결과는 연습 효과를 보기 어렵다."),startButton(r,"다시 판정",r.today>=r.next)),
       criteria,rules,volume);
   }
   main.replaceChildren(...kids,body);
   drawAsk();
+  saveAt();
 }
 
 /* 판정 시험 화면: 힌트, 물어보기, 다른 탭이 모두 없다 */
@@ -616,7 +616,7 @@ function drawExam(){
   examEnd=performance.now()+x.remain;
   const main=$("#main");main.dataset.id="";
   const label={code:"코테 "+x.n+" / 4 · "+x.level+"단계",grammar:"문법 "+x.n+" / 3",cs:"CS "+x.n+" / 8"}[x.section];
-  const head=h("div",{class:"exam-head"},h("b",null,"판정 시험 · "+label),h("span",{id:"exam-time",class:"exam-time",role:"timer"},clock(Math.ceil(x.remain/1000))));
+  const head=h("div",{class:"exam-head"},h("b",null,label),h("span",{id:"exam-time",class:"exam-time",role:"timer"},clock(Math.ceil(x.remain/1000))));
   const note=h("p",{id:"exam-note",class:"bad",role:"alert"});
   const skip=h("button",{id:"exam-skip",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 0점으로 넘긴다"))examSend({skip:true})}},"모르겠다, 넘기기");
   const quit=h("button",{id:"exam-quit",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 시험을 끝낸다. 남은 문제는 0점"))examQuit()}},"시험 그만두기");
@@ -717,27 +717,29 @@ function todayPane(){
       h("button",{class:"pri cta",onclick:()=>go("pick")},"더 풀기")
     ]);
   const last=S.assess.last;
-  const side=h("aside",{class:"card side-card"},
-    h("div",null,h("div",{class:"dim"},"마지막 판정"),h("b",null,last?last.date:"없음")),
-    last?h("div",null,Object.entries(PART).map(([k,n])=>h("div",null,n+" "+gradeText(last,k)))):h("div",{class:"dim"},"판정 전에는 실력 점수가 없다"),
-    h("button",{id:"to-skill",onclick:()=>openSkill()},"내 실력 보기"),
-    h("label",null,"하루 분량",h("select",{id:"amount",onchange:async e=>{S=await api("settings",{amount:e.target.value});redraw()}},
-      [["light","가볍게 (문법1·코테2·CS3·면접1)"],["normal","보통 (문법1·코테3·CS5·면접1)"],["heavy","많이 (문법2·코테5·CS10·면접2)"]].map(([k,n])=>h("option",{value:k,selected:p.amount===k},n)))));
-  const flow=h("div",{class:"flow"},steps.map((s,n)=>{
-    const done=s.items.filter(i=>i.done).length,all=done===s.items.length,now=next&&next.id!=="warmup"&&next.key===s.key;
-    return h("button",{class:all?"done":now?"now":"",id:"step-"+s.key,onclick:()=>{const i=s.items.find(i=>!i.done)||s.items[0];if(i)openItem(s.key,i.id);else go(s.key)}},
-      h("i",null,all?"✓":String(n+1)),h("span",null,h("b",null,s.label),h("small",null,s.items.length?done+" / "+s.items.length+UNIT[s.key]+(all?" 끝":now?" · 지금":" 남음"):"오늘은 없다")));
-  }));
+  const foot=h("div",{class:"today-foot"},
+    h("label",null,"하루 분량 ",h("select",{id:"amount",onchange:async e=>{S=await api("settings",{amount:e.target.value});redraw()}},
+      [["light","가볍게 (문법1·코테2·CS3·면접1)"],["normal","보통 (문법1·코테3·CS5·면접1)"],["heavy","많이 (문법2·코테5·CS10·면접2)"]].map(([k,n])=>h("option",{value:k,selected:p.amount===k},n)))),
+    last?h("span",{class:"dim"},"마지막 판정 "+last.date+" · "+Object.entries(PART).map(([k,n])=>n+" "+gradeText(last,k)).join(" · ")):null);
+  const card=(id,n,label,sub,all,now,onclick)=>h("button",{class:all?"done":now?"now":"",id,onclick},h("i",null,all?"✓":String(n)),h("span",null,h("b",null,label),h("small",null,sub)));
+  const flow=h("div",{class:"flow"},
+    card("step-warm",1,"손풀기",S.warm.done?"끝냄":"약 2분",S.warm.done,!S.warm.done,()=>openItem("gr","warmup")),
+    steps.map((s,n)=>{
+      const done=s.items.filter(i=>i.done).length;
+      return card("step-"+s.key,n+2,s.label,s.items.length?s.items.length+UNIT[s.key]+" 중 "+done+"개 끝냄":"오늘은 없다",done===s.items.length,next&&next.id!=="warmup"&&next.key===s.key,
+        ()=>{const i=s.items.find(i=>!i.done)||s.items[0];if(i)openItem(s.key,i.id);else go(s.key)});
+    }));
   return h("div",{class:"wide center"},
-    S.assess.due?h("div",{class:"card check"},h("div",null,h("b",null,last?"다시 판정할 때가 됐다":"판정 시험부터 본다"),h("div",{class:"dim"},last?"지난 판정에서 "+"14일이 지났다. 새 문제로 다시 잰다.":"약 40~60분. 결과가 오늘 분량과 진도를 정한다.")),
-      h("button",{id:"check-start",class:"pri",onclick:()=>openSkill()},"판정 시험 보기")):null,
-    h("div",{class:"home"},hero,side),
+    S.assess.running?h("div",{class:"card check"},h("div",null,h("b",null,"진행 중인 판정 시험이 있다"),h("div",{class:"dim"},"남은 시간은 계속 흐른다")),
+      h("button",{id:"check-start",class:"pri",onclick:()=>openSkill()},"이어서 보기")):null,
+    hero,
     flow,
+    foot,
     h("details",{class:"all",id:"all-today",open:openGroups.has("all-today"),ontoggle:e=>e.target.open?openGroups.add("all-today"):openGroups.delete("all-today")},h("summary",null,"오늘 할 것 모두 보기 ("+p.done+" / "+p.total+")"),
       h("div",{class:"steps"},
         h("div",{class:"card"},h("h3",null,"손풀기"),h("button",{id:"warmup",onclick:()=>openItem("gr","warmup")},(S.warm.done?"✓ ":"○ ")+"빈 화면에서 using · class · Main 치기")),
         steps.map(s=>h("div",{class:"card"},h("h3",null,s.label),
-          s.items.length?s.items.map(i=>[h("button",{onclick:()=>openItem(s.key,i.id)},(i.done?"✓ ":"○ ")+itemTitle(s.key,i.id)+(i.depth&&i.depth!=="기본"?" ("+i.depth+")":"")),i.why?h("div",{class:"why"},i.why):null]):h("div",{class:"dim"},"새로 풀 것이 없다. 복습 차례가 오면 다시 나온다."))))));
+          s.items.length?s.items.map((i,n)=>[i.why&&i.why!==s.items[n-1]?.why?h("div",{class:"why"},i.why):null,h("button",{onclick:()=>openItem(s.key,i.id)},(i.done?"✓ ":"○ ")+itemTitle(s.key,i.id)+(i.depth&&i.depth!=="기본"?" ("+i.depth+")":""))]):h("div",{class:"dim"},"새로 풀 것이 없다. 복습 차례가 오면 다시 나온다."))))));
 }
 
 /* 골라서 풀기: 영역마다 큰 타일 하나 */
@@ -762,12 +764,17 @@ function offerNext(text,move,auto=true){
   cancelNext();
   let left=5;
   const b=h("button",{id:"next-now",class:"pri",onclick:()=>{cancelNext();move()}},auto?"다음 ("+left+")":"다음 →");
-  document.body.append(h("div",{id:"next-bar",role:"status"},h("i",{"aria-hidden":"true"},"✓"),h("span",null,text),b,h("button",{id:"stay",onclick:cancelNext},"머무르기")));
+  const box=$("#result");
+  if(!box)return;
+  box.querySelector(".pass")?.remove();
+  box.prepend(h("div",{id:"next-bar",role:"status"},h("i",{"aria-hidden":"true"},"✓"),h("span",null,text),b,auto?h("button",{id:"stay",onclick:()=>{clearInterval(nextTimer);b.textContent="다음 →";$("#stay").remove()}},"머무르기"):null));
+  box.scrollTop=0;
+  b.focus();
   if(auto)nextTimer=setInterval(()=>{if(--left<=0){cancelNext();move()}else b.textContent="다음 ("+left+")"},1000);
 }
 const isDone=()=>!!S.progress.steps.find(s=>s.key===tab)?.items.find(i=>i.id===cur[tab])?.done;
 /* 무엇을 끝냈을 수 있는 일 뒤에 부른다. 방금 오늘 몫 하나가 끝났으면 다음을 알려 준다 */
-async function finished(was,auto=true){
+async function finished(was,auto=false){
   await refresh();
   if(was||!isDone())return false;
   const n=nextItem();
@@ -779,7 +786,7 @@ let lastResult="";
 const usage=x=>x.ms===undefined?"":` (${x.ms.toFixed(2)}ms, ${x.mem.toFixed(1)}MB)`;
 function showResult(r,mode){
   const box=$("#result"),kids=[];
-  if(r.verdict==="compile")kids.push(h("p",{class:"bad"},"코드를 컴퓨터가 읽지 못했다 (컴파일 오류)"),[...(r.usings||[]),...plainCompile(r.errors)].map(s=>h("p",{class:"bad"},"• "+s)),h("details",{},h("summary",{class:"dim"},"원래 오류 글"),h("pre",null,r.errors)));
+  if(r.verdict==="compile")kids.push(h("p",{class:"bad"},"컴파일 오류"),[...(r.usings||[]),...plainCompile(r.errors)].map(s=>h("p",{class:"bad"},"• "+s)),h("details",{},h("summary",{class:"dim"},"컴파일러 메시지"),h("pre",null,r.errors)));
   else if(mode==="submit"){
     kids.push(h("p",null,h("b",null,"채점 결과")),h("p",null,"정확성 테스트"));
     r.results.forEach((x,i)=>{
@@ -824,7 +831,7 @@ function runUnit(){
     showResult(r,"run");
     Object.assign(v,r.unit);
     if(v.id==="warmup"){if(r.verdict==="ok"){await refresh();offerNext("손풀기 끝.",()=>{cur.gr=null;goNext()})}return}
-    if(await finished(was))return;
+    if(await finished(was,true))return;
     if(r.verdict==="ok")offerNext(step+1<stepCount()?"맞았다. 다음: "+stepName(step+1):"맞았다. 다음 할 일로",step+1<stepCount()?()=>moveStep(1):goNext,step+1<stepCount());
   });
 }
@@ -842,10 +849,10 @@ function runCode(mode){
 function review(){
   act(async()=>{
     const id=view.id;
-    $("#coach").replaceChildren(h("p",{class:"dim"},"Claude 가 코드를 읽는 중…"));
+    $("#coach").replaceChildren(h("p",{class:"dim"},"Claude 가 코드를 읽는 중…"));$("#coach").scrollIntoView({block:"nearest"});
     try{
       const r=await api("review",{id,code:$("#code").value,last:lastResult});
-      if(view.id===id){view.coach=r.text;$("#coach").replaceChildren(h("div",{class:"hint"},h("p",null,r.text)))}
+      if(view.id===id){view.coach=r.text;$("#coach").replaceChildren(h("div",{class:"hint"},h("p",null,r.text)));$("#coach").scrollIntoView({block:"nearest"})}
     }catch(e){$("#coach").replaceChildren(h("p",{class:"bad"},e.message))}
   });
 }
@@ -859,10 +866,11 @@ function startClock(){
   started=Date.now();
   ticking=setInterval(()=>{const el=$("#timer");if(el)el.textContent=clock(Math.round((Date.now()-started)/1000))},500);
 }
+const deepKey=()=>"deep:"+tab+":"+view.id+":"+view.round;
 function csPane(){
   const v=view,set=tab,iv=set==="iv",key=(iv?"iv:":"answer:")+v.id+":"+v.round;
   const ans=h("textarea",{id:"answer",value:store.get(key,""),placeholder:"면접에서 말하듯 내 말로 먼저 적는다",
-    oninput:e=>{store.set(key,e.target.value);if(iv)startClock()}});
+    oninput:e=>{store.set(key,e.target.value);if(iv)startClock()},onkeydown:e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();$("#cs-grade").click()}}});
   const send=(name,follow)=>act(async()=>{
     if(ans.value.trim().length<2){$("#cs-result").replaceChildren(h("p",{class:"bad"},"먼저 답을 적는다. 모르면 아는 낱말이라도 적는다."));return}
     if(name==="cs/grade")$("#cs-result").replaceChildren(h("p",{class:"dim"},"Claude 가 읽는 중…"));
@@ -881,7 +889,7 @@ function csPane(){
       h("div",{class:"row"},
         v.hintTotal?h("button",{id:"cs-hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("cs/hint",{id:v.id,set});redraw()})},`힌트 ${v.hints.length}/${v.hintTotal}`):null,
         h("button",{id:"cs-reveal",onclick:()=>send("cs/reveal")},iv?"답 개요 보기":"모범 답만 보기"),
-        v.follow&&!deeper&&(iv||v.verdict==="맞음")?h("button",{id:"cs-follow",onclick:()=>{view={...v,deeper:true};store.set(key,"");redraw()}},"꼬리 질문 답하기"):null,
+        v.follow&&!deeper&&(iv||v.verdict==="맞음")?h("button",{id:"cs-follow",onclick:()=>{view={...v,deeper:true};store.set(deepKey(),"1");store.set(key,"");redraw()}},"꼬리 질문 답하기"):null,
         h("span",{style:"flex:1"}),
         h("button",{id:"cs-grade",class:v.done?"":"pri",onclick:()=>send("cs/grade",deeper)},iv?"피드백 받기":"채점받기"),
         v.done?h("button",{id:"cs-next",class:"pri",onclick:goNext},"다음 →"):null),
@@ -894,7 +902,7 @@ function csPane(){
             h("button",{id:"mark-ok",onclick:()=>mark(true)},iv?"막힘없이 말했다":"맞았다"),
             h("button",{id:"mark-no",onclick:()=>mark(false)},iv?"다시 연습할 것":"틀렸거나 빠진 게 있다"))]:null)));
 }
-function mark(ok){act(async()=>{const {review,deeper}=view,was=isDone();view={...await api("cs/mark",{id:view.id,set:tab,ok}),review,deeper};await finished(was)})}
+function mark(ok){act(async()=>{const {deeper}=view;view={...await api("cs/mark",{id:view.id,set:tab,ok}),deeper};await refresh();$("#cs-next")?.focus()})}
 
 /* 다시 그려도 적던 글, 실행 결과, 추가한 케이스는 남긴다 */
 function redraw(){
@@ -911,7 +919,7 @@ function redraw(){
   main.className=lesson?"lesson":talk?"talk":"code";
   main.style.setProperty("--left",store.get("left",40)+"%");
   main.style.setProperty("--top",store.get("top",58)+"%");
-  const empty=h("section",{id:"problem"},h("p",{class:"dim"},talk?"왼쪽에서 질문을 고른다.":gr?"☰ 에서 단원을 고른다.":"문제 목록에서 문제를 고른다."));
+  const empty=h("section",{id:"problem"},h("p",{class:"dim"},talk?"왼쪽에서 질문을 고른다.":gr?"위의 단원 목록에서 단원을 고른다.":"문제 목록에서 문제를 고른다."));
   main.replaceChildren(sideList(),...(tab==="today"?[todayPane()]:tab==="pick"?[pickPane()]:!view?[empty]:talk?[csPane()]:gr?view.step<1?[conceptPane()]:[unitPane(),...workPane(),unitFooter()]:[problemPane(),...workPane(),footerBar()]));
   main.dataset.id=key;
   if(view&&!talk&&!lesson){
@@ -923,22 +931,41 @@ function redraw(){
   if(keep.time&&$("#timer"))$("#timer").textContent=keep.time;
   $("#nav").scrollTop=keep.nav;
   drawAsk();
+  saveAt();
+}
+/* 보던 곳. 같은 날 다시 열면 여기로 돌아온다 */
+function saveAt(){
+  if(S&&tab!=="assess"&&(view||home()))store.set("at",JSON.stringify({d:S.progress.date,tab,id:view?.id,step:view?.step}));
+}
+async function resume(){
+  S=await api("state");
+  if(S.assess.running)return openSkill();
+  let at={};
+  try{at=JSON.parse(store.get("at","{}"))}catch{}
+  if(at.d!==S.progress.date)return go("today");
+  if(at.tab==="me")return openSkill();
+  if(at.id)cur[at.tab]=at.id;
+  await go(at.tab);
+  if(view?.tasks&&at.step<=view.tasks.length){view.step=at.step;redraw()}
 }
 async function open(id){
   if(busy)return;
   cancelNext();
   cur[tab]=id;lastResult="";
   view=await api(tab==="code"?"problem":tab==="gr"?"gr/get":"cs/get",{id,set:tab});
+  if(tab==="cs"||tab==="iv")view.deeper=!!view.follow&&store.get(deepKey(),"")==="1";
   if(tab==="gr"){const left=view.tasks.findIndex(t=>!t.passed);view.step=id==="warmup"?1:view.tasks.some(t=>t.passed)&&left>=0?left+1:view.level>=2?1:0}
   if(tab==="code")io=!!S.progress.steps[1].items.find(i=>i.id===id)?.io||store.get("mode","fn")==="io";
   redraw();
+  $("#main").scrollTop=0;
+  $("#code")?.focus({preventScroll:true});
 }
 async function refresh(){S=await api("state");redraw()}
 async function go(k){
   if(busy)return;
   if(tab==="assess"&&exam)return;
   cancelNext();
-  tab=k;view=null;document.body.classList.remove("list");
+  tab=k;view=null;document.body.classList.remove("list");$("#main").scrollTop=0;
   S=await api("state");
   if(k==="today"||k==="pick"){redraw();return}
   const list=k==="code"?S.today:S[k].today;
@@ -954,7 +981,10 @@ $("#quit").addEventListener("click",async e=>{
   $("#main").replaceChildren(h("div",{class:"page"},h("h2",null,"도우미를 껐다"),h("p",{class:"big"},"다시 켜려면 tools 폴더의 kote.vbs 를 더블클릭한다.")));
 });
 $("#tab-pick").addEventListener("click",()=>go("pick"));
-addEventListener("click",e=>{if(!$("#more").contains(e.target))$("#more").open=false});
+addEventListener("click",e=>{
+  if(!$("#more").contains(e.target))$("#more").open=false;
+  if(document.body.classList.contains("list")&&e.target.isConnected&&!e.target.closest("#nav,#list")){document.body.classList.remove("list");header()}
+});
 $("#ask-close").addEventListener("click",()=>{store.set("ask","0");drawAsk()});
 $("#ask-open").addEventListener("click",()=>{store.set("ask",store.get("ask","0")==="1"?"0":"1");drawAsk();if(store.get("ask")==="1")$("#ask-q").focus()});
 const sendAsk=()=>{const q=$("#ask-q").value;if(!asking){$("#ask-q").value="";ask(q)}};
@@ -962,8 +992,8 @@ $("#ask-send").addEventListener("click",sendAsk);
 $("#ask-easy").addEventListener("click",()=>ask(view&&!home()?"지금 보는 것을 더 간단하게 설명해 줘.":"오늘 무엇부터 하면 되는지 쉽게 알려 줘."));
 $("#ask-q").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();sendAsk()}});
 $("#list").addEventListener("click",()=>{document.body.classList.toggle("list");header()});
-addEventListener("keydown",e=>{if(e.key==="Escape"){document.body.classList.remove("list");if(S)header()}});
-(async()=>{S=await api("state");if(S.assess.running)await openSkill();else await go(tab)})().catch(e=>$("#main").replaceChildren(h("section",null,h("p",{class:"bad"},e.message))));
+addEventListener("keydown",e=>{if(e.key==="Escape"){document.body.classList.remove("list");$("#more").open=false;if($("#ask").contains(e.target))$("#ask-close").click();if(S)header()}});
+resume().catch(()=>go("today")).catch(e=>$("#main").replaceChildren(h("section",null,h("p",{class:"bad"},e.message))));
 </script>
 </body>
 </html>

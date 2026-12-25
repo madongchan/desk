@@ -59,6 +59,14 @@ const due = days.map((d, i) => {
 });
 assert.deepStrictEqual(due, ['2026-01-02', '2026-01-05', '2026-01-12', '']);
 
+// 끝내지 않고 날짜가 바뀌면: 손댄 문제는 다음 날 몫에 남고, 끝내기 전에 복습일이 온 문법은 맞힌 문제를 지우지 않는다
+const left = core.freshCs();
+core.today(left, CS, '2026-01-01');
+core.rec(left, CS[3].id);
+Object.assign(core.rec(left, CS[4].id), { due: '2026-01-02', passed: { a: 1 } });
+assert.ok([CS[3].id, CS[4].id].every(id => core.today(left, [...CS].reverse(), '2026-01-02').includes(id)));
+assert.deepStrictEqual([left.p[CS[4].id].round, left.p[CS[4].id].passed], [1, { a: 1 }]);
+
 // 채점: 결과는 내 출력 뒤 \u0001 다음에 온다
 const out = (value, log = '') => ({ code: 0, out: log + '\u0001' + JSON.stringify([value, 0.1, 20]), why: '' });
 assert.strictEqual(judge(out([1, 2], '찍어 본 값\n'), [1, 2]).verdict, 'ok');

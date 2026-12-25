@@ -19,14 +19,21 @@ function candidates(s, problems) {
 // 오늘 몫을 만든다. 날짜가 바뀌면 다시 풀 문제를 먼저 담고 새 문제로 채운다
 function today(s, problems, date) {
   if (s.day.date !== date) {
-    s.day = { date, ids: [] };
+    const left = s.day.ids.filter(id => s.p[id] && !s.p[id].done);
+    s.day = { date, ids: [], why: {} };
     const due = Object.keys(s.p).filter(id => s.p[id].due && s.p[id].due <= date)
       .sort((a, b) => s.p[a].due.localeCompare(s.p[b].due)).slice(0, s.perDay);
     for (const id of due) {
       const r = s.p[id];
-      Object.assign(r, { hints: 0, done: '', gaveUp: false, due: '', shown: false, round: r.round + 1 });
-      for (const k of ['fails', 'frame', 'asked', 'start', 'secs', 'help', 'verdict', 'follow', 'deep']) delete r[k];
       s.day.ids.push(id);
+      if (!r.done) continue;
+      Object.assign(r, { hints: 0, done: '', gaveUp: false, due: '', shown: false, round: r.round + 1 });
+      for (const k of ['fails', 'frame', 'asked', 'start', 'secs', 'help', 'verdict', 'follow', 'deep', 'review']) delete r[k];
+    }
+    for (const id of left) {
+      if (s.day.ids.includes(id) || s.day.ids.length >= s.perDay) continue;
+      s.day.ids.push(id);
+      s.day.why[id] = '지난번에 끝내지 못한 것이다';
     }
   }
   const need = s.perDay - s.day.ids.length;
