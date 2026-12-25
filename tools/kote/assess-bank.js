@@ -375,7 +375,7 @@ for (int i = 1; i <= input.Length; i++)
         dp[i, j] = Math.Min(Math.Min(dp[i - 1, j], dp[i, j - 1]) + 1, dp[i - 1, j - 1] + (input[i - 1] == word[j - 1] ? 0 : 1));
 return dp[input.Length, word.Length];`);
 
-// 문법: 빈 화면에서 함수 하나를 짠다. slot 은 SLOT_NAMES 번호, units 는 연습의 문법 단원
+// 문법: 함수 하나를 짠다. slot 은 SLOT_NAMES 번호, units 는 연습의 문법 단원
 const GRAMMAR = [];
 const gr = (slot, units, ...rest) => GRAMMAR.push({ ...make(...rest), slot, units });
 

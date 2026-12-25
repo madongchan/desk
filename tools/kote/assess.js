@@ -122,7 +122,7 @@ function gaps(cur) {
   }
   if (scores.grammar !== null && scores.grammar < TARGET.grammar) {
     const failed = of('grammar').filter(r => r.verdict !== 'ok').map(r => SLOT_NAMES[find('grammar', r.id).slot]);
-    if (failed.length) out.push('문법: 빈 화면에서 제한 시간 안에 짜지 못했다. ' + failed.join(', ') + '.');
+    if (failed.length) out.push('문법: 제한 시간 안에 짜지 못했다. ' + failed.join(', ') + '.');
   }
   if (scores.cs !== null && scores.cs < TARGET.cs) {
     const weak = CS_AREAS.filter((_, a) => {

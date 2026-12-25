@@ -62,6 +62,16 @@ main.code{display:grid;grid-template-columns:var(--left,40%) 6px minmax(0,1fr);g
 .right{display:grid;grid-template-rows:var(--top,58%) 6px minmax(0,1fr);min-height:0;min-width:0}
 .edit{display:flex;flex-direction:column;min-height:0}
 .bar{padding:8px 16px;border-bottom:1px solid var(--line);font-size:14px;font-weight:700;color:var(--fg2);background:var(--side)}
+input.mono,#sample{font:16px/24px Consolas,"Cascadia Mono",monospace}
+input.mono{width:100%}
+.drill-edit{height:320px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.page.copy{max-width:1200px}
+.copy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+.copy-grid .drill-edit{height:420px}
+#sample{max-height:420px;margin:0;white-space:pre;overflow:auto;tab-size:4;color:var(--fg3)}
+#sample .hit{color:var(--fg)}
+#sample .miss{color:var(--red,#d33);background:rgba(220,50,50,.18)}
+.keys{padding:4px 12px;font-size:13px;color:var(--fg3);border-top:1px solid var(--line)}
 .editor{flex:1;min-height:0;display:flex;background:var(--card-2)}
 .gutter{overflow:hidden;width:46px;flex:none;border-right:1px solid var(--line);color:var(--fg3);text-align:right}
 .code-box{position:relative;flex:1;min-width:0;overflow:hidden}
@@ -196,6 +206,7 @@ body.asking #ask{display:flex;flex-direction:column;min-height:0;border-left:1px
   <button id="ask-open" aria-expanded="false">물어보기</button>
   <details id="more"><summary aria-label="설정">⋯</summary><div>
     <label>테마 <select id="theme"><option value="system">시스템</option><option value="light">라이트</option><option value="dark">다크</option></select></label>
+    <label>편집기 시작 <select id="start"><option value="">시작 코드</option><option value="blank">빈 화면</option></select></label>
     <button id="quit" title="뒤에서 도는 도우미를 끝낸다">도우미 끄기</button>
   </div></details>
 </header>
@@ -255,9 +266,9 @@ async function api(name,body={}){
 let S=null,tab="today",cur={code:null,gr:null,cs:null,iv:null},view=null,busy=false,io=false;
 const VERDICT={ok:"통과",wrong:"오답",time:"시간 초과 (3초)",runtime:"실행 중 오류",output:"출력이 너무 많다",compile:"컴파일 오류"};
 
-// 문법: view.step 0 설명, 1부터 직접 짜기. 코테: io 면 입출력형. 편집기는 늘 빈 화면에서 시작한다
+// 문법: view.step 0 설명, 1부터 직접 짜기. 코테: io 면 입출력형. 함수형 편집기는 프로그래머스의 시작 코드로, 입출력형과 손풀기는 빈 화면으로 시작한다
 const task=()=>view.tasks[view.step-1];
-const draftKey=()=>tab==="assess"?"as:"+exam.id+":"+exam.itemId:"w:"+(tab==="gr"?"gr:"+task().id+":"+view.round:(io?"io:":"fn:")+view.id+":"+view.round);
+const draftKey=()=>tab==="drill"?"w:drill:"+S.progress.date+":"+D.queue[0].id:tab==="assess"?"as:"+exam.id+":"+exam.itemId:"w:"+(tab==="gr"?"gr:"+task().id+":"+view.round:(io?"io:":"fn:")+view.id+":"+view.round);
 
 /* 틀린 까닭을 쉬운 말로 */
 const COMPILE={CS1002:"줄 끝에 세미콜론(;)이 빠졌다",CS1513:"닫는 중괄호 } 가 빠졌다",CS1514:"여는 중괄호 { 가 빠졌다",CS1026:"닫는 괄호 ) 가 빠졌다",CS1003:"괄호나 쉼표 같은 기호가 빠졌다",CS1525:"여기에 올 수 없는 글자가 있다. 빠뜨린 값이 없는지 본다",CS0103:"선언되지 않은 이름이다. 철자와 대소문자를 확인한다",CS0246:"타입을 찾을 수 없다. using 지시문 누락이나 철자를 확인한다",CS0234:"using 에 적은 네임스페이스 이름이 틀렸다",CS1061:"그 타입에 해당 멤버가 없다. 철자와 대소문자, using System.Linq 를 본다",CS0117:"해당 정적 멤버가 없다. 철자를 확인한다",CS0029:"자료형이 맞지 않는다. 예: string 을 int 변수에 대입",CS0266:"암시적 형 변환이 안 된다. 예: long 을 int 에 대입. 명시적 캐스트가 필요하다",CS0019:"이 두 자료형에는 해당 연산자를 쓸 수 없다",CS0165:"초기화하지 않은 지역 변수를 사용했다",CS0161:"return 이 없는 갈래가 있다. 함수 끝에 return 을 둔다",CS1501:"함수에 넘긴 값의 개수가 틀렸다",CS1503:"함수에 넘긴 인수의 자료형이 틀렸다",CS5001:"프로그램이 시작하는 곳인 static void Main 이 없다",CS1955:"함수가 아닌데 ( ) 를 붙였다. Count, Length 는 ( ) 없이 쓴다",CS0122:"밖에서 못 쓰는 것을 불렀다. public 을 본다"};
@@ -273,7 +284,7 @@ function plainCompile(errors){
 const plainRuntime=err=>Object.entries(RUNTIME).find(([k])=>err.includes(k))?.[1];
 
 function sideList(){
-  if(tab==="assess"||tab==="me"||tab==="today"||tab==="pick")return h("nav",{id:"nav"});
+  if(["assess","me","today","pick","drill"].includes(tab))return h("nav",{id:"nav"});
   const talk=tab==="cs"||tab==="iv",kind=tab,data=kind==="code"?S:S[kind];
   const mark=q=>q.done?(tab==="code"?(q.gaveUp?"– ":"✓ "):(q.ok?"✓ ":"✗ ")):"○ ";
   const item=q=>h("button",{"aria-current":cur[tab]===q.id?"true":null,onclick:()=>{document.body.classList.remove("list");open(q.id)}},
@@ -288,8 +299,8 @@ const openGroups=new Set();
 
 function header(){
   const solving=["code","gr","cs","iv"].includes(tab);
-  const mine=solving&&(tab==="gr"&&cur.gr==="warmup"||!!S.progress.steps.find(s=>s.key===tab)?.items.some(i=>i.id===cur[tab]));
-  for(const k of ["today","pick","me"])$("#tab-"+k).toggleAttribute("aria-current",tab===k||solving&&k===(mine?"today":"pick"));
+  const mine=solving&&(!!S.progress.steps.find(s=>s.key===tab)?.items.some(i=>i.id===cur[tab]));
+  for(const k of ["today","pick","me"])$("#tab-"+k).toggleAttribute("aria-current",tab===k||solving&&k===(mine?"today":"pick")||tab==="drill"&&k===(D.day?"today":"pick"));
   document.body.classList.toggle("solve",solving);
   $("#list").textContent=tab==="gr"?"단원 목록":"문제 목록";
   $("#list").setAttribute("aria-expanded",document.body.classList.contains("list"));
@@ -323,17 +334,99 @@ function follow(){
   $("#lines").style.transform=`translateY(${-c.scrollTop}px)`;
 }
 
-/* 편집기: Tab 들여쓰기, Enter 자동 들여쓰기. execCommand 는 되돌리기(Ctrl+Z)가 살아 있다 */
+/* 편집기 키 처리. 글은 execCommand 로만 바꾼다. 값을 직접 넣으면 되돌리기(Ctrl+Z)가 사라진다 */
 const insert=t=>document.execCommand("insertText",false,t);
+const PAIR={"(":")","[":"]","{":"}",'"':'"'};
+let tabOut=false;
+/* 중괄호 깊이로 전체를 다시 들여쓴다. 문자열·문자·주석 안의 괄호는 세지 않고, 여러 줄 문자열과 블록 주석의 이어지는 줄은 그대로 둔다 */
+function indentCode(text){
+  const LEX=/\/\/.*|\/\*|(?:@\$?|\$@)"(?:""|[^"])*("?)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|[{}]/g;
+  let depth=0,open=null;
+  return text.split("\n").map(line=>{
+    const inside=open;
+    let rest=line,out=line;
+    if(open){
+      const end=(open==="*/"?/\*\//:/^(?:""|[^"])*"/).exec(line);
+      if(!end)return line;
+      rest=line.slice(end.index+end[0].length);
+      open=null;
+    }else{
+      const body=line.trimStart(),closing=/^(?:\}\s*)*/.exec(body)[0].split("}").length-1;
+      out=body?"    ".repeat(Math.max(0,depth-closing))+body:"";
+    }
+    LEX.lastIndex=0;
+    for(let m;(m=LEX.exec(rest));){
+      const t=m[0];
+      if(t==="{")depth++;
+      else if(t==="}")depth=Math.max(0,depth-1);
+      else if(t==="/*"){
+        const end=rest.indexOf("*/",LEX.lastIndex);
+        if(end<0){open="*/";break}
+        LEX.lastIndex=end+2;
+      }else if(m[1]==="")open='"';
+    }
+    return inside?line:out;
+  }).join("\n");
+}
+function format(el){
+  const next=indentCode(el.value);
+  if(next===el.value)return;
+  const before=el.value.slice(0,el.selectionStart).split("\n"),row=before.length-1;
+  const old=el.value.split("\n")[row],col=Math.max(0,before[row].length-old.match(/^\s*/)[0].length);
+  const lines=next.split("\n"),at=lines.slice(0,row).join("\n").length+(row?1:0);
+  const top=el.scrollTop;
+  el.select();insert(next);
+  el.selectionStart=el.selectionEnd=at+Math.min(lines[row].length,lines[row].match(/^\s*/)[0].length+col);
+  el.scrollTop=top;
+}
+/* 선택이 걸친 줄 전부를 한 단계 들이거나 낸다 */
+function shiftLines(el,out){
+  const {value,selectionStart:a,selectionEnd:b}=el;
+  const from=value.lastIndexOf("\n",a-1)+1;
+  let to=value.indexOf("\n",b>a&&value[b-1]==="\n"?b-1:b);
+  if(to<0)to=value.length;
+  const old=value.slice(from,to),next=old.split("\n").map(l=>out?l.replace(/^ {1,4}/,""):l&&"    "+l).join("\n");
+  if(next===old)return;
+  el.setSelectionRange(from,to);
+  if(next)insert(next);else document.execCommand("delete");
+  if(a===b)el.selectionStart=el.selectionEnd=Math.max(from,a+next.length-old.length);
+  else el.setSelectionRange(from,from+next.length);
+}
 function editorKeys(e){
   const el=e.target;
-  if(e.isComposing)return;
+  if(e.isComposing||e.keyCode===229||["Shift","Control","Alt","Meta"].includes(e.key))return;
+  const leave=tabOut;
+  tabOut=e.key==="Escape";
   if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runCode(e.shiftKey?"submit":"run");return}
-  if(e.key==="Escape"){el.blur();return}
-  const before=el.value.slice(0,el.selectionStart),line=before.slice(before.lastIndexOf("\n")+1);
-  if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();insert("    ")}
-  else if(e.key==="Enter"){e.preventDefault();insert("\n"+line.match(/^ */)[0]+(line.trimEnd().endsWith("{")?"    ":""))}
-  else if(e.key==="}"&&/^ {4,}$/.test(line)&&el.selectionStart===el.selectionEnd){e.preventDefault();el.selectionStart-=4;insert("}")}
+  if(e.altKey&&e.shiftKey&&e.code==="KeyF"){e.preventDefault();format(el);return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const a=el.selectionStart,b=el.selectionEnd,one=a===b,prev=el.value[a-1]||"",next=el.value[b]||"";
+  const before=el.value.slice(0,a),line=before.slice(before.lastIndexOf("\n")+1);
+  if(e.key==="Tab"){
+    if(leave)return;
+    e.preventDefault();
+    if(e.shiftKey||el.value.slice(a,b).includes("\n"))shiftLines(el,e.shiftKey);
+    else insert("    ");
+  }else if(e.key==="Enter"){
+    e.preventDefault();
+    const pad=line.match(/^ */)[0],deeper=line.trimEnd().endsWith("{");
+    const split=deeper&&el.value.slice(b).startsWith("}");
+    insert("\n"+pad+(deeper?"    ":"")+(split?"\n"+pad:""));
+    if(split)el.selectionStart=el.selectionEnd=el.selectionStart-pad.length-1;
+  }else if(one&&next===e.key&&')]}"'.includes(e.key)){
+    e.preventDefault();el.selectionStart=el.selectionEnd=a+1;
+  }else if(one&&e.key==="}"&&a>line.length&&!line.trim()&&/^\n\s*\}/.test(el.value.slice(b))&&el.value.split("{").length===el.value.split("}").length){
+    e.preventDefault();
+    const skip=/^\n\s*\}/.exec(el.value.slice(b))[0].length;
+    el.setSelectionRange(a-line.length-1,a);document.execCommand("delete");
+    el.selectionStart=el.selectionEnd=el.selectionStart+skip;
+  }else if(one&&e.key==="}"&&/^ +$/.test(line)){
+    e.preventDefault();el.selectionStart=a-Math.min(4,line.length);insert("}");
+  }else if(one&&PAIR[e.key]&&/^[\s)\]};,.]?$/.test(next)&&!(e.key==='"'&&/[\w"'\\]/.test(prev))){
+    e.preventDefault();insert(e.key+PAIR[e.key]);el.selectionStart=el.selectionEnd=a+1;
+  }else if(one&&e.key==="Backspace"&&PAIR[prev]===next&&next){
+    e.preventDefault();el.setSelectionRange(a-1,a+1);document.execCommand("delete");
+  }
 }
 
 /* 칸 크기 조절: 끌거나 방향키. 값은 이 브라우저에 기억한다 */
@@ -358,10 +451,29 @@ const cell=v=>{const t=show(v);return t.length>120?t.slice(0,120)+"…":t};
 /* 무엇을 쳐야 하는지 글로 알려 준다 */
 const TYPE={int:"정수",long:"64비트 정수",double:"소수",bool:"논리값",string:"문자열","int[]":"정수 배열","long[]":"64비트 정수 배열","string[]":"문자열 배열","int[][]":"정수 배열의 배열"};
 const typed=t=>[h("code",null,t),TYPE[t]?" ("+TYPE[t]+")":""];
+/* 시작 코드. 프로그래머스 C# 문제 화면이 주는 만큼만 넣는다. 빈 문자열이면 빈 화면에서 시작한다 */
+const START={int:"0",long:"0",double:"0",bool:"true",string:'""'};
+function startCode(){
+  if(tab==="gr"?task().kind==="io":tab!=="assess"&&io)return "";
+  return template(tab==="assess"?exam:tab==="gr"?task():view);
+}
+function template(x){
+  if(store.get("start","")==="blank")return "";
+  const value=START[x.ret]??"new "+x.ret+" {}";
+  return `using System;
+
+public class Solution {
+    public ${x.ret} solution(${x.params.map(p=>p.join(" ")).join(", ")}) {
+        ${x.ret} answer = ${value};
+        return answer;
+    }
+}`;
+}
 function spec(x,isIo){
-  return [h("h3",null,"직접 칠 것"),isIo
+  const given=!!startCode();
+  return [h("h3",null,given?"함수 모양":"직접 칠 것"),isIo
     ?h("ul",null,h("li",null,"using 줄부터"),h("li",null,"class 이름: Program"),h("li",null,"시작 함수: static void Main, 매개변수 없음, 반환형 void (public)"),h("li",null,"입력은 Console.ReadLine() 으로 읽고, 답은 Console.WriteLine() 으로 출력"))
-    :h("ul",null,h("li",null,"using 줄부터"),h("li",null,"class 이름: Solution"),h("li",null,"함수 이름: solution (public)"),
+    :h("ul",null,h("li",null,given?"using System; 밖의 using 은 직접 더한다":"using 줄부터"),h("li",null,"class 이름: Solution"),h("li",null,"함수 이름: solution (public)"),
       h("li",null,"매개변수: ",x.params.map(([t,n],i)=>[i?", ":"",h("code",null,t+" "+n),TYPE[t]?" ("+TYPE[t]+")":""])),h("li",null,"반환형: ",typed(x.ret)))];
 }
 /* 「틀 보기」: 눌러야 보이고 복사 단추는 없다 */
@@ -396,16 +508,24 @@ function problemPane(){
     v.solution?h("details",{open:v.gaveUp},h("summary",null,"정답 코드"),h("pre",null,v.solution)):null);
 }
 
+const editorBox=code=>[h("div",{class:"editor"},h("div",{class:"gutter","aria-hidden":"true"},h("pre",{id:"lines"})),
+    h("div",{class:"code-box"},h("pre",{id:"hl","aria-hidden":"true"}),code)),
+  h("div",{class:"keys"},"Tab·Shift+Tab 들여쓰기·내어쓰기 · Shift+Alt+F 전체 정렬 · Ctrl+Z 되돌리기 · Ctrl+Enter 실행 · Esc 뒤 Tab 포커스 이동")];
 function workPane(){
-  const code=h("textarea",{id:"code",spellcheck:false,wrap:"off","aria-label":"Solution.cs",value:store.get(draftKey(),""),placeholder:"빈 화면이다. using 부터 직접 친다.",title:"Esc 를 누르면 Tab 으로 편집기를 벗어난다",
-    onkeydown:editorKeys,onscroll:follow,oninput:e=>{store.set(draftKey(),e.target.value);paint()}});
+  const kept=store.get(draftKey(),""),start=kept.trim()?"":startCode();
+  const code=h("textarea",{id:"code",spellcheck:false,wrap:"off","aria-label":"Solution.cs",value:start||kept,placeholder:"빈 화면이다. using 부터 직접 친다.",title:"Esc 를 누른 뒤 Tab 을 누르면 편집기를 벗어난다",
+    onkeydown:editorKeys,onblur:()=>{tabOut=false},onscroll:follow,oninput:e=>{store.set(draftKey(),e.target.value);paint()}});
   const right=h("div",{class:"right"},
     h("div",{class:"edit"},h("div",{class:"bar"},(tab==="gr"?task().kind==="io":io)?"Program.cs":"Solution.cs"),
-      h("div",{class:"editor"},h("div",{class:"gutter","aria-hidden":"true"},h("pre",{id:"lines"})),
-        h("div",{class:"code-box"},h("pre",{id:"hl","aria-hidden":"true"}),code))),
+      editorBox(code)),
     splitter("h","top",()=>right),
     h("div",{class:"out"},h("div",{class:"bar"},"실행 결과"),
       h("div",{id:"result","aria-live":"polite"},h("span",{class:"dim"},"실행 결과가 여기에 나온다."))));
+  if(start){
+    const at=start.indexOf("\n        return answer;");
+    code.setSelectionRange(at,at);
+    setTimeout(()=>{if(code.isConnected&&document.activeElement===document.body)code.focus({preventScroll:true})});
+  }
   return [splitter("v","left",()=>$("#main")),right];
 }
 
@@ -435,11 +555,11 @@ function footerBar(){
     h("button",{id:"submit",class:"pri",title:"Ctrl+Shift+Enter",onclick:()=>runCode("submit")},"제출 후 채점하기"));
 }
 
-function resetCode(){store.set(draftKey(),"");$("#code").value="";paint()}
+function resetCode(){store.set(draftKey(),"");$("#code").value=startCode();paint()}
 
 /* 물어보기: 단원이나 문제마다 대화를 따로 들고 있고, 최근 것 몇 번을 함께 보낸다. 창을 닫으면 사라진다 */
 const threads={};
-const home=()=>["today","pick","me","assess"].includes(tab);
+const home=()=>["today","pick","me","assess","drill"].includes(tab);
 const askKey=()=>home()||!view?tab:tab+":"+view.id;
 function drawAsk(){
   const open=store.get("ask","0")==="1";
@@ -502,7 +622,7 @@ function lesson(v){
 }
 function conceptPane(){
   const v=view;
-  return h("div",{class:"page"},dots(),h("div",{class:"dim"},v.topic+(v.round>1&&v.id!=="warmup"?" · 복습":"")),h("h2",null,v.title),
+  return h("div",{class:"page"},dots(),h("div",{class:"dim"},v.topic+(v.round>1?" · 복습":"")),h("h2",null,v.title),
     lesson(v),h("div",{class:"hint"},h("b",null,"자주 하는 실수 · "),v.mistake),
     h("div",{class:"pager"},h("span"),h("button",{id:"next",class:"pri cta",onclick:()=>moveStep(1)},"직접 짜 보기 →")));
 }
@@ -538,10 +658,10 @@ async function openSheet(){
 }
 
 /* 오늘 분량 */
-const itemTitle=(key,id)=>{if(id==="warmup")return "using·class·Main 직접 치기";const q=(key==="code"?S.all:S[key].all).find(q=>q.id===id);return q?key==="code"?q.title:q.q:id};
-const nextItem=()=>{if(!S.warm.done)return {key:"gr",label:"손풀기",id:"warmup"};for(const s of S.progress.steps){const i=s.items.find(i=>!i.done);if(i)return {key:s.key,label:s.label,id:i.id}}return null};
+const itemTitle=(key,id)=>{if(key==="drill")return "손풀기";const q=(key==="code"?S.all:S[key].all).find(q=>q.id===id);return q?key==="code"?q.title:q.q:id};
+const nextItem=()=>{if(!S.warm.done)return {key:"drill",label:"손풀기",id:"day"};for(const s of S.progress.steps){const i=s.items.find(i=>!i.done);if(i)return {key:s.key,label:s.label,id:i.id}}return null};
 const UNIT={gr:"단원",code:"문제",cs:"문항",iv:"문항"};
-function openItem(key,id){cur[key]=id;go(key)}
+function openItem(key,id){if(key==="drill")return startDrill(id);cur[key]=id;go(key)}
 async function goToday(){tab="today";view=null;S=await api("state");redraw()}
 const ring=(part,whole,text)=>h("div",{class:"ring",role:"img","aria-label":text,style:"--p:"+(whole?Math.round(part/whole*100):0)+"%"},text);
 const AREA={gr:"문법",code:"코테",cs:"CS",iv:"면접"};
@@ -700,15 +820,15 @@ addEventListener("drop",e=>flag("paste",e.dataTransfer?.getData("text").length||
 
 /* 오늘: 지금 할 것 하나를 크게 */
 const CODE_MIN=[5,8,10,12,20,25],STEP_MIN={gr:10,cs:3,iv:5};
-const minutesOf=(key,id)=>id==="warmup"?2:key==="code"?CODE_MIN[S.all.find(q=>q.id===id).stage-1]:STEP_MIN[key];
+const minutesOf=(key,id)=>key==="drill"?7:key==="code"?CODE_MIN[S.all.find(q=>q.id===id).stage-1]:STEP_MIN[key];
 function todayPane(){
   const p=S.progress,next=nextItem(),steps=p.steps;
   const item=next&&steps.find(s=>s.key===next.key)?.items.find(i=>i.id===next.id);
-  const left=(S.warm.done?0:2)+steps.reduce((n,s)=>n+s.items.filter(i=>!i.done).reduce((m,i)=>m+minutesOf(s.key,i.id),0),0);
+  const left=(S.warm.done?0:7)+steps.reduce((n,s)=>n+s.items.filter(i=>!i.done).reduce((m,i)=>m+minutesOf(s.key,i.id),0),0);
   const hero=h("section",{class:"card hero"},next?[
       h("span",{class:"kind"},"지금 할 것 · "+next.label),
       h("h1",null,itemTitle(next.key,next.id)),
-      h("p",{class:"reason"},next.id==="warmup"?"매일 처음에 using·class·Main 선언을 빈 화면에서 입력한다":item?.why||"오늘 분량이다"),
+      h("p",{class:"reason"},next.key==="drill"?"한 줄 문법, 쉬운 문제, 예제 따라 치기를 짧게 친다":item?.why||"오늘 분량이다"),
       h("div",{class:"dim"},"약 "+minutesOf(next.key,next.id)+"분 · 오늘 남은 시간 약 "+left+"분"),
       h("button",{id:"continue",class:"pri cta",onclick:()=>openItem(next.key,next.id)},p.done||S.warm.done?"이어서 하기":"시작")
     ]:[
@@ -723,10 +843,10 @@ function todayPane(){
     last?h("span",{class:"dim"},"마지막 판정 "+last.date+" · "+Object.entries(PART).map(([k,n])=>n+" "+gradeText(last,k)).join(" · ")):null);
   const card=(id,n,label,sub,all,now,onclick)=>h("button",{class:all?"done":now?"now":"",id,onclick},h("i",null,all?"✓":String(n)),h("span",null,h("b",null,label),h("small",null,sub)));
   const flow=h("div",{class:"flow"},
-    card("step-warm",1,"손풀기",S.warm.done?"끝냄":"약 2분",S.warm.done,!S.warm.done,()=>openItem("gr","warmup")),
+    card("step-warm",1,"손풀기",S.warm.done?"끝냄":S.warm.count?S.warm.total+"개 중 "+S.warm.count+"개 끝냄":"약 7분",S.warm.done,!S.warm.done,()=>startDrill("day")),
     steps.map((s,n)=>{
       const done=s.items.filter(i=>i.done).length;
-      return card("step-"+s.key,n+2,s.label,s.items.length?s.items.length+UNIT[s.key]+" 중 "+done+"개 끝냄":"오늘은 없다",done===s.items.length,next&&next.id!=="warmup"&&next.key===s.key,
+      return card("step-"+s.key,n+2,s.label,s.items.length?s.items.length+UNIT[s.key]+" 중 "+done+"개 끝냄":"오늘은 없다",done===s.items.length,next&&next.key===s.key,
         ()=>{const i=s.items.find(i=>!i.done)||s.items[0];if(i)openItem(s.key,i.id);else go(s.key)});
     }));
   return h("div",{class:"wide center"},
@@ -737,19 +857,135 @@ function todayPane(){
     foot,
     h("details",{class:"all",id:"all-today",open:openGroups.has("all-today"),ontoggle:e=>e.target.open?openGroups.add("all-today"):openGroups.delete("all-today")},h("summary",null,"오늘 할 것 모두 보기 ("+p.done+" / "+p.total+")"),
       h("div",{class:"steps"},
-        h("div",{class:"card"},h("h3",null,"손풀기"),h("button",{id:"warmup",onclick:()=>openItem("gr","warmup")},(S.warm.done?"✓ ":"○ ")+"빈 화면에서 using · class · Main 치기")),
+        h("div",{class:"card"},h("h3",null,"손풀기"),h("button",{id:"warmup",onclick:()=>startDrill("day")},(S.warm.done?"✓ ":"○ ")+"한 줄 문법 · 쉬운 문제 · 따라 치기")),
         steps.map(s=>h("div",{class:"card"},h("h3",null,s.label),
           s.items.length?s.items.map((i,n)=>[i.why&&i.why!==s.items[n-1]?.why?h("div",{class:"why"},i.why):null,h("button",{onclick:()=>openItem(s.key,i.id)},(i.done?"✓ ":"○ ")+itemTitle(s.key,i.id)+(i.depth&&i.depth!=="기본"?" ("+i.depth+")":""))]):h("div",{class:"dim"},"새로 풀 것이 없다. 복습 차례가 오면 다시 나온다."))))));
+}
+
+/* 손풀기: 한 줄 문법, 쉬운 문제, 예제 따라 치기. D.queue 의 맨 앞을 친다 */
+let D=null;
+const DRILL={line:"한 줄 문법",quick:"쉬운 문제",copy:"따라 치기"};
+async function startDrill(set){
+  if(busy||tab==="assess"&&exam)return;
+  cancelNext();
+  const r=await api("drill/start",{set});
+  S=await api("state");
+  tab="drill";view=null;D={set,day:set==="day",queue:r.items,count:r.count,total:r.total};
+  document.body.classList.remove("list");
+  redraw();
+  $("#main").scrollTop=0;
+}
+const flat=t=>t.split("\n").map(l=>l.trim()).filter(Boolean);
+/* 예제에서 어긋난 글자를 표시한다. 커서가 있는 줄은 커서 앞까지만 본다 */
+function sampleNodes(sample,typed,caret){
+  const done=flat(typed),before=typed.slice(0,caret).split("\n");
+  const last=before.pop().trimStart(),at=before.filter(l=>l.trim()).length;
+  let n=-1;
+  return sample.split("\n").map(line=>{
+    const text=line.trim();
+    if(!text)return line+"\n";
+    n++;
+    const now=caret<typed.length||!typed.endsWith("\n")?n===at:false;
+    const mine=now?last:done[n];
+    if(mine===undefined||!now&&n>=done.length)return line+"\n";
+    const pad=line.slice(0,line.length-line.trimStart().length);
+    const chars=[...text].map((c,i)=>i<mine.length?mine[i]===c?h("span",{class:"hit"},c):h("span",{class:"miss"},c):now?c:h("span",{class:"miss"},c));
+    return [pad,chars,mine.length>text.length?h("span",{class:"miss"},"▮"):null,"\n"];
+  }).flat(2);
+}
+function typing(x,code){
+  D.started=D.started||Date.now();
+  const caret=code.selectionStart,typed=code.value;
+  $("#sample").replaceChildren(...sampleNodes(x.code,typed,caret).filter(n=>n!==null));
+  const line=typed.slice(0,caret).split("\n"),text=line.pop().trimStart(),want=flat(x.code)[line.filter(l=>l.trim()).length]||"";
+  const bad=!!text&&!want.startsWith(text);
+  if(bad&&!D.bad)D.typos=(D.typos||0)+1;
+  D.bad=bad;
+  $("#typos").textContent="오타 "+(D.typos||0);
+  if(flat(typed).join("\n")===flat(x.code).join("\n"))drillSubmit();
+}
+async function drillSubmit(){
+  const x=D?.queue[0];
+  if(busy||!x||D.result)return;
+  const code=(x.kind==="line"?$("#drill-line"):$("#code")).value;
+  if(!code.trim())return;
+  busy=true;
+  const sec=Math.round((Date.now()-(D.started||Date.now()))/1000);
+  $("#drill-result").replaceChildren(h("p",{class:"dim"},"컴파일하는 중…"));
+  try{
+    const r=await api("drill/submit",{id:x.id,code,sec,typos:D.typos||0,day:D.day});
+    D.typed=code;D.result={...r,sec,typos:D.typos||0};
+    if(r.ok)D.count++;
+  }catch(e){$("#drill-result").replaceChildren(h("p",{class:"bad"},e.message));return}
+  finally{busy=false}
+  redraw();
+}
+/* 다음 항목으로. 틀린 한 줄은 정답을 본 뒤 묶음 끝에서 다시 친다 */
+function drillNext(){
+  const x=D.queue[0],ok=D.result.ok;
+  if(ok||x.kind==="line"){
+    D.queue.shift();
+    if(!ok){const at=D.queue.findIndex(q=>q.kind!=="line");D.queue.splice(at<0?D.queue.length:at,0,x)}
+    D.started=D.typos=D.bad=0;D.typed="";
+    if(ok)store.set("w:drill:"+S.progress.date+":"+x.id,"");
+  }
+  D.result=null;
+  if(!D.queue.length)api("state").then(r=>{S=r;redraw()});else redraw();
+}
+function drillPane(){
+  const x=D.queue[0];
+  if(!x){
+    const next=D.day&&nextItem();
+    return h("div",{class:"page"},h("h2",null,D.day?"손풀기 끝":DRILL[D.set]+" 끝"),
+      h("div",{class:"row"},h("button",{id:"drill-done",class:"pri",onclick:()=>next?openItem(next.key,next.id):goToday()},next?"다음: "+next.label:"오늘 화면으로"),
+        D.day?null:h("button",{onclick:()=>startDrill(D.set)},"한 번 더")));
+  }
+  const r=D.result;
+  const said=r&&h("div",null,h("p",{class:r.ok?"ok":"bad",id:"drill-verdict"},r.ok?"맞음 ("+r.sec+"초"+(x.kind==="copy"?", 오타 "+r.typos:"")+")":"틀림"),
+    r.answer?[h("div",{class:"dim"},"정답"),h("pre",{class:"frame"},highlight(r.answer))]:null,
+    r.errors?h("details",null,h("summary",{class:"dim"},"컴파일러 메시지"),h("pre",null,r.errors)):null,
+    r.result?.results?h("p",{class:"dim"},"테스트 "+r.result.total+"개 중 "+r.result.passed+"개 통과"):null,
+    r.result?.errors?h("pre",null,r.result.errors):null);
+  const next=r&&h("button",{id:"drill-next",class:"pri",onclick:drillNext},r.ok||x.kind==="line"?"다음 (Enter)":"다시 풀기");
+  const head=h("div",{class:"dim"},"손풀기 · "+DRILL[x.kind]+" · "+D.count+" / "+D.total);
+  const out=h("div",{id:"drill-result","aria-live":"polite"},said);
+  if(next)setTimeout(()=>next.focus());
+  if(x.kind==="line"){
+    const input=h("input",{id:"drill-line",class:"mono",spellcheck:false,autocomplete:"off","aria-label":"한 줄 입력",value:D.typed||"",readOnly:!!r,
+      oninput:()=>{D.started=D.started||Date.now()},
+      onkeydown:e=>{if(e.key==="Enter"&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(D.result)drillNext();else drillSubmit()}}});
+    D.started=D.started||Date.now();
+    if(!r)setTimeout(()=>input.focus());
+    return h("div",{class:"page"},head,h("h2",null,x.q),x.given?h("pre",null,highlight(x.given)):null,input,
+      h("div",{class:"row"},next||h("button",{id:"drill-check",class:"pri",onclick:drillSubmit},"확인 (Enter)")),out);
+  }
+  const quick=x.kind==="quick",kept=store.get(draftKey(),""),start=!kept&&quick?template(x):"";
+  const code=h("textarea",{id:"code",spellcheck:false,wrap:"off","aria-label":"코드",value:r?D.typed:start||kept,
+    onkeydown:editorKeys,onblur:()=>{tabOut=false},onscroll:follow,onpaste:e=>{if(!quick)e.preventDefault()},ondrop:e=>{if(!quick)e.preventDefault()},
+    oninput:e=>{store.set(draftKey(),e.target.value);paint();D.started=D.started||Date.now();if(!quick)queueMicrotask(()=>typing(x,e.target))}});
+  if(start){const at=start.indexOf("\n        return answer;");code.setSelectionRange(at,at)}
+  if(!r)setTimeout(()=>code.focus({preventScroll:true}));
+  const box=h("div",{class:"edit drill-edit"},editorBox(code));
+  if(quick){
+    D.started=D.started||Date.now();
+    return h("div",{class:"page"},head,h("h2",null,x.title),h("p",null,x.desc),
+      table([...x.params.map(p=>p[1]),"return"],x.ex.map(([args,o])=>[...args.map(cell),cell(o)])),box,
+      h("div",{class:"row"},next||h("button",{id:"drill-check",class:"pri",onclick:drillSubmit},"채점 (Ctrl+Enter)")),out);
+  }
+  return h("div",{class:"page copy"},head,h("h2",null,x.title),
+    h("div",{class:"copy-grid"},h("pre",{id:"sample",class:"frame","aria-label":"예제"},r?highlight(x.code):sampleNodes(x.code,kept,kept.length).filter(n=>n!==null)),box),
+    h("div",{class:"row"},h("span",{id:"typos",class:"dim"},"오타 "+(D.typos||0)),next),out);
 }
 
 /* 골라서 풀기: 영역마다 큰 타일 하나 */
 function pickPane(){
   const tile=k=>{
     const list=listOf(k),done=list.filter(q=>q.done).length,q=upNext(k);
-    return h("button",{id:"tab-"+k,class:"tile",onclick:()=>{if(k==="gr"&&cur.gr==="warmup")cur.gr=null;go(k)}},ring(done,list.length,Math.round(done/list.length*100)+"%"),
+    return h("button",{id:"tab-"+k,class:"tile",onclick:()=>go(k)},ring(done,list.length,Math.round(done/list.length*100)+"%"),
       h("span",null,h("b",null,AREA[k]),h("em",null,list.length+UNIT[k]+" 중 "+done+"개 끝냄"),q?h("strong",null,"다음: "+(k==="code"?q.title:q.q)):null));
   };
-  return h("div",{class:"wide center"},h("div",{class:"tiles"},["gr","code","cs","iv"].map(tile)));
+  return h("div",{class:"wide center"},h("div",{class:"tiles"},["gr","code","cs","iv"].map(tile)),
+    h("div",{class:"card"},h("h3",null,"손풀기 더 하기"),h("div",{class:"row"},Object.entries(DRILL).map(([k,n])=>h("button",{id:"drill-"+k,onclick:()=>startDrill(k)},n)))));
 }
 
 /* 끝내면 다음 것으로. 「여기 머무르기」로 멈춘다 */
@@ -830,12 +1066,12 @@ function runUnit(){
     if(view!==v||v.step!==step)return;
     showResult(r,"run");
     Object.assign(v,r.unit);
-    if(v.id==="warmup"){if(r.verdict==="ok"){await refresh();offerNext("손풀기 끝.",()=>{cur.gr=null;goNext()})}return}
     if(await finished(was,true))return;
     if(r.verdict==="ok")offerNext(step+1<stepCount()?"맞았다. 다음: "+stepName(step+1):"맞았다. 다음 할 일로",step+1<stepCount()?()=>moveStep(1):goNext,step+1<stepCount());
   });
 }
 function runCode(mode){
+  if(tab==="drill"){if(D.result)drillNext();else drillSubmit();return}
   if(tab==="assess"){mode==="submit"?examSubmit():examRun();return}
   if(tab==="gr"){if(view?.tasks&&view.step>=1)runUnit();return}
   act(async()=>{
@@ -920,7 +1156,7 @@ function redraw(){
   main.style.setProperty("--left",store.get("left",40)+"%");
   main.style.setProperty("--top",store.get("top",58)+"%");
   const empty=h("section",{id:"problem"},h("p",{class:"dim"},talk?"왼쪽에서 질문을 고른다.":gr?"위의 단원 목록에서 단원을 고른다.":"문제 목록에서 문제를 고른다."));
-  main.replaceChildren(sideList(),...(tab==="today"?[todayPane()]:tab==="pick"?[pickPane()]:!view?[empty]:talk?[csPane()]:gr?view.step<1?[conceptPane()]:[unitPane(),...workPane(),unitFooter()]:[problemPane(),...workPane(),footerBar()]));
+  main.replaceChildren(sideList(),...(tab==="today"?[todayPane()]:tab==="drill"?[drillPane()]:tab==="pick"?[pickPane()]:!view?[empty]:talk?[csPane()]:gr?view.step<1?[conceptPane()]:[unitPane(),...workPane(),unitFooter()]:[problemPane(),...workPane(),footerBar()]));
   main.dataset.id=key;
   if(view&&!talk&&!lesson){
     if(!gr&&!io)$("#problem").append(keep.custom||customCase());
@@ -928,6 +1164,7 @@ function redraw(){
     paint();
     $("#problem").scrollTop=keep.pane;
   }
+  if(tab==="drill"&&$("#code"))paint();
   if(keep.time&&$("#timer"))$("#timer").textContent=keep.time;
   $("#nav").scrollTop=keep.nav;
   drawAsk();
@@ -944,6 +1181,7 @@ async function resume(){
   try{at=JSON.parse(store.get("at","{}"))}catch{}
   if(at.d!==S.progress.date)return go("today");
   if(at.tab==="me")return openSkill();
+  if(at.tab==="drill")return startDrill("day");
   if(at.id)cur[at.tab]=at.id;
   await go(at.tab);
   if(view?.tasks&&at.step<=view.tasks.length){view.step=at.step;redraw()}
@@ -954,7 +1192,7 @@ async function open(id){
   cur[tab]=id;lastResult="";
   view=await api(tab==="code"?"problem":tab==="gr"?"gr/get":"cs/get",{id,set:tab});
   if(tab==="cs"||tab==="iv")view.deeper=!!view.follow&&store.get(deepKey(),"")==="1";
-  if(tab==="gr"){const left=view.tasks.findIndex(t=>!t.passed);view.step=id==="warmup"?1:view.tasks.some(t=>t.passed)&&left>=0?left+1:view.level>=2?1:0}
+  if(tab==="gr"){const left=view.tasks.findIndex(t=>!t.passed);view.step=view.tasks.some(t=>t.passed)&&left>=0?left+1:view.level>=2?1:0}
   if(tab==="code")io=!!S.progress.steps[1].items.find(i=>i.id===id)?.io||store.get("mode","fn")==="io";
   redraw();
   $("#main").scrollTop=0;
@@ -974,6 +1212,8 @@ async function go(k){
 }
 $("#tab-me").addEventListener("click",()=>openSkill());
 $("#tab-today").addEventListener("click",()=>go("today"));
+$("#start").value=store.get("start","");
+$("#start").addEventListener("change",e=>{store.set("start",e.target.value);const c=$("#code");if(c&&!store.get(draftKey(),"").trim()){c.value=startCode();paint()}});
 $("#quit").addEventListener("click",async e=>{
   if(!twice(e.currentTarget,"한 번 더: 끈다"))return;
   await api("quit");cancelNext();

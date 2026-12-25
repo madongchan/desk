@@ -1226,7 +1226,7 @@ public static class Example {
   '합 3',
   '「... could not be found」 오류가 나면 이름을 잘못 쳤거나 using 을 빼먹은 것이다.',
   [
-    fn("using 부터 직접 친다. List 에 a 를 추가하고 요소 수를 돌려준다.", 'int solution(int a)', `
+    fn("필요한 using 을 직접 더한다. List 에 a 를 추가하고 요소 수를 돌려준다.", 'int solution(int a)', `
 using System.Collections.Generic;
 
 public class Solution {
@@ -1235,7 +1235,7 @@ public class Solution {
         return list.Count;
     }
 }`, [[5], 1]),
-    fn("using 부터 직접 친다. StringBuilder 로 s 뒤에 ! 를 붙여 돌려준다.", 'string solution(string s)', `
+    fn("필요한 using 을 직접 더한다. StringBuilder 로 s 뒤에 ! 를 붙여 돌려준다.", 'string solution(string s)', `
 using System.Text;
 
 public class Solution {
@@ -1418,22 +1418,6 @@ const TRACE = {
 };
 for (const u of UNITS) u.trace = TRACE[u.id];
 
-// 오늘 분량을 시작할 때 하나씩 돌아가며 친다. 단원 목록에는 넣지 않는다
-const WARMUP = {
-  id: 'warmup', stage: 1, group: '손풀기', title: '손풀기: using·class·Main 직접 치기',
-  when: 'using 지시문, class, Main 선언을 빈 화면에서 직접 입력한다.',
-  example: '', output: '', stdin: '', mistake: '세미콜론과 중괄호 짝을 빠뜨린다.', sheet: '', trace: [],
-  tasks: [
-    { id: 'warmup-1', q: 'using System; 을 적고, class Program 안의 static void Main 에서 hi 를 출력한다.', kind: 'io', ret: '', params: [], cases: [['', 'hi']],
-      sol: 'using System;\n\npublic class Program {\n    public static void Main() {\n        Console.WriteLine("hi");\n    }\n}\n' },
-    { id: 'warmup-2', q: 'using System; 을 적고, class Solution 안에 solution 함수를 만든다. n 의 두 배를 돌려준다.', ret: 'int', params: [['int', 'n']], cases: [[[4], 8], [[0], 0]],
-      sol: 'using System;\n\npublic class Solution {\n    public int solution(int n) {\n        return n * 2;\n    }\n}\n' },
-    { id: 'warmup-3', q: '자주 쓰는 using 네 줄(System, System.Collections.Generic, System.Linq, System.Text)을 적고, Main 에서 한 줄을 읽어 그대로 출력한다.', kind: 'io', ret: '', params: [], cases: [['desk', 'desk'], ['1 2', '1 2']],
-      sol: 'using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Text;\n\npublic class Program {\n    public static void Main() {\n        Console.WriteLine(Console.ReadLine());\n    }\n}\n' }
-  ]
-};
-for (const x of WARMUP.tasks) x.frame = frame(x.sol, x);
-
 // 문제 풀이 화면에서 이어 보는 단원 (문제 id → 단원 id)
 const RELATED = {
   potion: ['array', 'linq'], evenfloor: ['flow', 'long'], clap: ['flow', 'array'], triangle: ['string', 'linq'], levelup: ['flow'],
@@ -1456,4 +1440,4 @@ const RELATED = {
   waitsum: ['sort', 'long'], minpower: ['binary', 'long'], goldpath: ['dp', 'grid'], toll: ['dp'], hotstreak: ['dp', 'long']
 };
 
-module.exports = { UNITS, RELATED, WARMUP };
+module.exports = { UNITS, RELATED };

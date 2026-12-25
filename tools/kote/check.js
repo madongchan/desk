@@ -2,7 +2,8 @@
 'use strict';
 const { PROBLEMS } = require('./problems.js');
 const { CS } = require('./cs.js');
-const { UNITS, RELATED, WARMUP } = require('./grammar.js');
+const { UNITS, RELATED } = require('./grammar.js');
+const warm = require('./warm.js');
 const { INTERVIEW } = require('./interview.js');
 const { grade, gradeIo, runExample } = require('./server.js');
 const io = require('./io.js');
@@ -27,6 +28,28 @@ public class Program {
 `;
 
 (async () => {
+  // 손풀기: 한 줄 정답, 쉬운 문제 정답, 따라 치기 예제가 전부 컴파일되고 통과한다
+  const broken = [];
+  for (const x of warm.SETS.line.items) {
+    if (x.text) continue;
+    const r = await grade({ params: [], ex: [[[], true]], tests: [] }, warm.program(x, x.answer), 'run');
+    if (r.verdict !== 'ok') broken.push(x.id + ' ' + JSON.stringify(r).slice(0, 600));
+  }
+  for (const x of warm.SETS.quick.items) {
+    const r = await grade(x, x.sol, 'submit');
+    if (r.verdict !== 'ok') broken.push(x.id + ' ' + JSON.stringify(r).slice(0, 600));
+  }
+  for (const x of warm.SETS.copy.items) {
+    const code = warm.compilable(x);
+    const r = await runExample(/static\s+void\s+Main|class Snippet/.test(code) ? code : code + '\npublic static class Example { public static void Run() { } }', '1 2');
+    if (r.verdict === 'compile') broken.push(x.id + ' ' + r.errors);
+    if (/\/\/|\/\*/.test(x.code) || x.code.split('\n').length > 15) broken.push(x.id + ' 주석이 있거나 너무 길다');
+  }
+  broken.forEach(w => console.log('FAIL 손풀기 ' + w));
+  console.log(`손풀기: 한 줄 ${warm.SETS.line.items.length}, 쉬운 문제 ${warm.SETS.quick.items.length}, 따라 치기 ${warm.SETS.copy.items.length}, 실패 ${broken.length}`);
+  if (broken.length) process.exitCode = 1;
+  if (process.argv[2] === 'warm') return;
+
   const bad = [];
   for (const q of PROBLEMS) {
     const r = await grade(q, q.sol, 'submit');
@@ -50,7 +73,7 @@ public class Program {
 
   // 문법: 예제는 돌아가며 출력이 있고, 정답은 통과하고, 빈 코드 구조는 통과하지 않는다
   const wrong = [];
-  for (const u of [...UNITS, WARMUP]) {
+  for (const u of UNITS) {
     if (u.example) {
       const e = await runExample(u.example, u.stdin);
       if (e.verdict !== 'ok' || e.log !== u.output) wrong.push(u.id + ' 예제 출력이 적어 둔 것과 다르다 ' + JSON.stringify(e));
@@ -72,11 +95,11 @@ public class Program {
   // 화면에 보이는 코드에는 주석이 없고, 문법에는 빈칸이 없다
   const screen = [
     ...PROBLEMS.map(q => [q.id, [q.desc, q.sol, q.template, ...q.hints].join('\n')]),
-    ...[...UNITS, WARMUP].map(u => [u.id, [u.when, u.example, u.sheet, u.mistake, JSON.stringify(u.trace), ...u.tasks.flatMap(x => [x.q, x.sol, x.frame])].join('\n')]),
+    ...UNITS.map(u => [u.id, [u.when, u.example, u.sheet, u.mistake, JSON.stringify(u.trace), ...u.tasks.flatMap(x => [x.q, x.sol, x.frame])].join('\n')]),
     ...[...CS, ...INTERVIEW].map(q => [q.id, [q.q, q.a, ...(q.hints || [])].join('\n')])
   ];
   for (const [id, text] of screen) if (/(^|[^:])\/\/|\/\*/.test(text)) wrong.push(id + ' 화면 코드에 주석이 있다');
-  for (const u of [...UNITS, WARMUP]) if (/__|«|»/.test(JSON.stringify(u))) wrong.push(u.id + ' 빈칸 표시가 남았다');
+  for (const u of UNITS) if (/__|«|»/.test(JSON.stringify(u))) wrong.push(u.id + ' 빈칸 표시가 남았다');
   wrong.forEach(w => console.log('FAIL ' + w));
   console.log(`문법 ${UNITS.length}단원, 문제 ${UNITS.reduce((n, u) => n + u.tasks.length, 0)}개 중 실패 ${wrong.length}개`);
   if (wrong.length) process.exitCode = 1;
