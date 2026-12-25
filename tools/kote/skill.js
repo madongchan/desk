@@ -5,7 +5,6 @@ const { STAGES } = require('./problems.js');
 const { RELATED } = require('./grammar.js');
 
 const LEVELS = ['처음', '따라 함', '혼자 함', '빠르고 정확'];
-const CHECKS = [['flow', 1], ['string', 2], ['dict', 3], ['stack', 4], ['bfs', 5]];   // 실력 확인: [문법 단원, 통과하면 아는 것으로 치는 코테 단계]
 
 // 점수를 적기 전의 옛 기록은 힌트, 포기, 맞음 여부로 셈한다
 function itemScore(r) {
@@ -27,25 +26,34 @@ const when = r => r?.at || r?.done || '';
 const scored = (set, list) => list.map(q => ({ q, r: set.p[q.id], n: itemScore(set.p[q.id]) }))
   .filter(x => x.n).sort((a, b) => when(a.r).localeCompare(when(b.r)));
 
+// 판정 시험을 본 뒤에는 그 전 연습 기록 대신 판정 결과를 쓰고, 그 뒤 새로 쌓은 기록만 더한다
+const since = (s, set, ids) => {
+  const j = s.judge;
+  if (!j) return () => true;
+  return id => !(j.before[set]?.includes(id) && when(s[set].p[id]) <= j.date);
+};
 function levels(s, lists) {
-  const known = s.known || {};
+  const known = s.known || {}, j = s.judge;
+  const grNew = since(s, 'gr'), codeNew = since(s, 'code');
   const topicLevels = (set, list) => Object.fromEntries([...new Set(list.map(q => q.topic))]
     .map(t => [t, levelOf(scored(set, list.filter(q => q.topic === t)).map(x => x.n))]));
   return {
     gr: Object.fromEntries(lists.gr.map(u => {
-      const scores = u.tasks.map(t => taskScore(s.gr.p[u.id], t.id)).filter(Boolean);
-      return [u.id, scores.length ? levelOf(scores) : known[u.id] ? 2 : 0];
+      const scores = grNew(u.id) ? u.tasks.map(t => taskScore(s.gr.p[u.id], t.id)).filter(Boolean) : [];
+      const base = j ? j.known.includes(u.id) && !j.weak.includes(u.id) : known[u.id];
+      return [u.id, scores.length ? levelOf(scores) : base ? 2 : 0];
     })),
     code: Object.fromEntries(STAGES.map((_, i) => {
-      const scores = scored(s.code, lists.code.filter(q => q.stage === i + 1)).map(x => x.n);
-      return [i + 1, scores.length ? levelOf(scores) : known['stage' + (i + 1)] ? 2 : 0];
+      const scores = scored(s.code, lists.code.filter(q => q.stage === i + 1 && codeNew(q.id))).map(x => x.n);
+      const base = j ? i + 1 < j.stage : known['stage' + (i + 1)];
+      return [i + 1, scores.length ? levelOf(scores) : base ? 2 : 0];
     })),
     cs: topicLevels(s.cs, lists.cs),
     iv: topicLevels(s.iv, lists.iv)
   };
 }
 const targetStage = lv => +(Object.keys(lv.code).find(n => lv.code[n] < 2) || STAGES.length);
-const recent = (s, lists) => scored(s.code, lists.code).slice(-2);
+const recent = (s, lists) => { const isNew = since(s, 'code'); return scored(s.code, lists.code.filter(q => isNew(q.id))).slice(-2); };
 const strong = last => last.length === 2 && last.every(x => x.n === 3);
 const struggling = last => last.length === 2 && last.every(x => x.n === 1);
 const laterHalf = list => [...list.slice(Math.floor(list.length / 2)), ...list.slice(0, Math.floor(list.length / 2))];
@@ -61,7 +69,7 @@ function order(s, lists, key, lv = levels(s, lists)) {
   if (key === 'code') {
     const t = targetStage(lv), last = recent(s, lists);
     const inStage = n => lists.code.filter(q => q.stage === n && open(q));
-    const next = `${t}단계 「${STAGES[t - 1]}」를 혼자 푸는 문제가 쌓이면 다음 단계로 간다`;
+    const next = s.judge && t === s.judge.stage ? `판정 시험 결과에 따라 ${t}단계 「${STAGES[t - 1]}」부터 낸다` : `${t}단계 「${STAGES[t - 1]}」를 혼자 푸는 문제가 쌓이면 다음 단계로 간다`;
     if (struggling(last)) add(inStage(Math.max(1, t - 1)), '최근 두 문제에 힌트나 정답이 필요했다. 더 쉬운 것부터 낸다');
     else if (strong(last)) add(laterHalf(inStage(t)), '최근 두 문제를 혼자 빠르게 풀었다. 이 단계의 어려운 것부터 낸다');
     else add(inStage(t), next);
@@ -72,6 +80,7 @@ function order(s, lists, key, lv = levels(s, lists)) {
   }
   if (key === 'gr') {
     const weak = u => open(u) && lv.gr[u.id] < 2;
+    add(lists.gr.filter(u => s.judge?.weak.includes(u.id) && weak(u)), '판정 시험에서 짜지 못한 문법이라 먼저 낸다');
     const stuck = recent(s, lists).filter(x => x.n === 1).pop();
     if (stuck) add(lists.gr.filter(u => RELATED[stuck.q.id]?.includes(u.id) && weak(u)), `코테 「${stuck.q.title}」에서 막혀서 필요한 문법을 먼저 낸다`);
     const done = lists.gr.filter(u => set.p[u.id]?.done).sort((a, b) => when(set.p[a.id]).localeCompare(when(set.p[b.id])));
@@ -85,6 +94,7 @@ function order(s, lists, key, lv = levels(s, lists)) {
     return rest(lists.gr);
   }
   const fresh = lists[key].filter(open);
+  if (key === 'cs') add(fresh.filter(q => s.judge?.csTopics.includes(q.topic) && lv.cs[q.topic] < 2), '판정 시험에서 요점을 빠뜨린 분야다');
   const hard = t => scored(set, lists[key].filter(q => q.topic === t)).slice(-1)[0]?.n === 1;
   add(fresh.filter(q => hard(q.topic)), '이 주제에서 막혀서 같은 주제의 쉬운 것부터 낸다');
   const topics = [...new Set(fresh.map(q => q.topic))];
@@ -102,26 +112,14 @@ function depthOf(s, lists, q, lv = levels(s, lists)) {
   return '기본';
 }
 
-// 「내 실력」 화면에 보낼 것. 지난 기록은 7일 전 것, 없으면 가장 오래된 것
-function report(s, lists, date) {
-  const lv = levels(s, lists);
-  const days = Object.keys(s.history || {}).sort();
-  const base = days.filter(d => d <= core.addDays(date, -7)).pop() || days[0];
-  const was = s.history?.[base] || {};
-  const area = (key, name, entries) => {
-    const topics = entries.map(([id, title]) => ({ id, name: title, level: lv[key][id], was: was[key]?.[id] || 0 }));
-    const goal = topics.find(t => t.level < 2) || topics.find(t => t.level < 3);
-    return { key, name, topics, goal: goal ? `「${goal.name}」 ${LEVELS[goal.level]} → ${LEVELS[goal.level + 1]}` : '모든 주제가 빠르고 정확이다' };
+// 연습량: 끝낸 수와 그중 힌트·정답·물어보기 도움을 받은 수. 실력 판정에는 쓰지 않는다
+function volume(s, lists) {
+  const count = (name, set, list) => {
+    const rows = list.map(q => set.p[q.id]).filter(Boolean);
+    const scores = name === '문법' ? rows.flatMap(r => Object.values(r.scores || {})) : rows.filter(r => r.done || r.round > 1).map(itemScore);
+    return { name, done: scores.length, helped: scores.filter(n => n === 1).length, total: name === '문법' ? list.reduce((n, u) => n + u.tasks.length, 0) : list.length };
   };
-  return {
-    levels: LEVELS, since: base || date,
-    areas: [
-      area('gr', '문법', lists.gr.map(u => [u.id, u.title])),
-      area('code', '코테', STAGES.map((n, i) => [i + 1, n])),
-      area('cs', 'CS', [...new Set(lists.cs.map(q => q.topic))].map(t => [t, t])),
-      area('iv', '면접', [...new Set(lists.iv.map(q => q.topic))].map(t => [t, t]))
-    ]
-  };
+  return [count('문법', s.gr, lists.gr), count('코테', s.code, lists.code), count('CS', s.cs, lists.cs), count('면접', s.iv, lists.iv)];
 }
 
-module.exports = { LEVELS, CHECKS, itemScore, levelOf, levels, targetStage, order, depthOf, report };
+module.exports = { LEVELS, itemScore, levelOf, levels, targetStage, order, depthOf, volume };

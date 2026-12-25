@@ -16,6 +16,7 @@ const { UNITS, WARMUP } = require('../tools/kote/grammar.js');
 const plan = require('../tools/kote/plan.js');
 const io = require('../tools/kote/io.js');
 const skill = require('../tools/kote/skill.js');
+const assess = require('../tools/kote/assess.js');
 const { createServer, judge, usingTips, cleanAnswer } = require('../tools/kote/server.js');
 
 // 문제·질문 묶음
@@ -94,18 +95,67 @@ assert.strictEqual(io.normal('a \r\nb\n\n'), 'a\nb');
   };
   let p = day('2026-02-01');
   assert.deepStrictEqual(p.steps.map(x => x.items.length), [1, 3, 5, 1]);
-  assert.deepStrictEqual([p.day, p.streak, p.complete], [1, 0, false]);
+  assert.deepStrictEqual([p.day, p.complete], [1, false]);
   p = day('2026-02-01', true);
-  assert.deepStrictEqual([p.complete, p.streak, p.done], [true, 1, p.total]);
+  assert.deepStrictEqual([p.complete, p.done], [true, p.total]);
   day('2026-02-02', true);
   p = day('2026-02-03');
-  assert.deepStrictEqual([p.day, p.streak], [3, 2]);
-  assert.strictEqual(p.calendar.length, 14);
+  assert.strictEqual(p.day, 3);
+  assert.ok(!('streak' in p) && !('calendar' in p));
   plan.setAmount(st, 'light');
   assert.deepStrictEqual(day('2026-02-03').steps.map(x => x.items.length), [1, 2, 3, 1]);
-  // 하루 빠지면 연속은 끊기고 며칠째는 그대로다
+  // 쉰 날은 세지 않는다
   p = day('2026-02-05');
-  assert.deepStrictEqual([p.streak, p.day], [0, 3]);
+  assert.strictEqual(p.day, 3);
+}
+
+// 판정 시험 채점: 다 맞음, 다 틀림, 중간
+{
+  const run = (pass, hit) => {
+    const used = [], now = 1000;
+    const cur = assess.start(now);
+    let i = 0;
+    for (let item = assess.issue(cur, used, now); item; item = assess.issue(cur, used, now)) {
+      const q = assess.find(item.section, item.id);
+      const ok = pass(item, i);
+      assess.record(cur, item.section === 'cs' ? { verdict: 'answered', answer: '답', hits: q.points.map((_, n) => hit(n)) } : { verdict: ok ? 'ok' : 'fail' }, now + 1000);
+      i++;
+    }
+    cur.date = '2026-05-01';
+    return cur;
+  };
+  const all = run(() => true, () => true), none = run(() => false, () => false), mid = run((item, i) => item.section === 'code' ? item.level <= 2 : i % 2 === 0, n => n === 0);
+  assert.deepStrictEqual(all.results.filter(r => r.section === 'code').map(r => r.level), [2, 3, 4, 5]);
+  assert.deepStrictEqual(none.results.filter(r => r.section === 'code').map(r => r.level), [2, 1, 1, 1]);
+  assert.deepStrictEqual(mid.results.filter(r => r.section === 'code').map(r => r.level), [2, 3, 2, 3]);
+  assert.deepStrictEqual(assess.score(all).scores, { code: 100, grammar: 100, cs: 100 });
+  assert.deepStrictEqual(assess.score(none), { top: 0, scores: { code: 0, grammar: 0, cs: 0 }, grades: { code: 'E', grammar: 'E', cs: 'E' } });
+  assert.deepStrictEqual([assess.score(mid).scores.code, assess.score(mid).grades.code], [40, 'C']);
+  assert.ok(assess.score(mid).scores.cs > 0 && assess.score(mid).scores.cs < 70);
+  assert.match(assess.gaps(all).join(), /통과 기준은 넘었다/);
+  assert.match(assess.gaps(none).join(), /통과한 단계가 없다.*못 미친다/s);
+  assert.match(assess.gaps(mid).join(), /2단계까지 통과했다/);
+  assert.deepStrictEqual([all, none, mid].map(c => [assess.judgeOf(c).stage, assess.judgeOf(c).amount]), [[7, 'light'], [1, 'heavy'], [3, 'heavy']]);
+  // 붙여넣기가 있으면 다 맞아도 넘었다고 하지 않는다
+  all.flags.pastes = 1;
+  assert.doesNotMatch(assess.gaps(all).join(), /넘었다/);
+  // 마감이 지난 답은 시간 초과다
+  const late = assess.start(0);
+  assess.issue(late, [], 0);
+  assert.strictEqual(assess.record(late, { verdict: 'ok' }, 60 * 60000).verdict, 'time');
+  // 쓴 문제는 다시 내지 않는다. 다 쓰면 더 내지 않는다
+  const used = [];
+  const seen = [];
+  for (let t = 0; t < 6; t++) {
+    const cur = assess.start(0);
+    for (let item = assess.issue(cur, used, 0); item; item = assess.issue(cur, used, 0)) { seen.push(item.id); assess.record(cur, { verdict: 'fail' }, 1); }
+  }
+  assert.strictEqual(new Set(seen).size, seen.length);
+  // 판정 결과가 연습 단계를 정한다. 그 전 기록은 덮고, 그 뒤 기록은 더한다
+  const s = { gr: core.freshCs(), code: core.fresh(), cs: core.freshCs(), iv: core.freshCs(), days: {} };
+  const lists = { gr: UNITS, code: PROBLEMS, cs: CS, iv: [] };
+  s.judge = { ...assess.judgeOf(mid), before: {} };
+  assert.strictEqual(skill.targetStage(skill.levels(s, lists)), 3);
 }
 
 // 실력: 가짜 기록 셋(처음, 잘함, 헤맴)에 따라 다음에 나오는 것이 달라진다
@@ -155,7 +205,7 @@ assert.strictEqual(io.normal('a \r\nb\n\n'), 'a\nb');
   const s = core.fresh();
   solve({ code: s }, PROBLEMS[0], { secs: 30 }); solve({ code: s }, PROBLEMS[1], { frame: true, secs: 30 });
   assert.deepStrictEqual([s.p[PROBLEMS[0].id].score, s.p[PROBLEMS[1].id].score], [3, 1]);
-  assert.strictEqual(skill.report(good, lists, '2026-03-20').areas.length, 4);
+  assert.deepStrictEqual(skill.volume(good, lists).map(v => [v.done > 0, v.helped]), [[true, 0], [true, 0], [true, 0], [false, 0]]);
 }
 
 // 면접 질문: 저장소에는 흔한 질문만 있고 답 뼈대는 볼트 파일에서 온다
@@ -246,13 +296,39 @@ const server = createServer().listen(0, '127.0.0.1', async () => {
     assert.ok(gr.tasks[0].solution && gr.due && !gr.done);
     assert.strictEqual(JSON.parse((await api('gr/sheet', {})).text).units.length, UNITS.length);
 
-    // 내 실력, 틀 보기 기록, 실력 확인 건너뛰기
-    assert.strictEqual(state.placed, false);
-    assert.strictEqual(JSON.parse((await api('skill', {})).text).areas.length, 4);
+    // 틀 보기 기록
+    assert.deepStrictEqual([state.assess.last, state.assess.due, state.assess.running], [null, true, false]);
     await api('frame', { kind: 'code', id: state.today[1].id });
     assert.strictEqual(JSON.parse(fs.readFileSync(path.join(data, '기록.json'), 'utf8')).code.p[state.today[1].id].frame, true);
-    assert.strictEqual(JSON.parse((await api('place', { skip: true })).text).next, null);
-    assert.strictEqual(JSON.parse((await api('state', {})).text).placed, true);
+
+    // 판정 시험: 시험 중에는 연습 기능이 잠기고, 요점과 정답은 보내지 않는다
+    const json = async (name, body = {}) => JSON.parse((await api(name, body)).text);
+    const before = JSON.parse(fs.readFileSync(path.join(data, '기록.json'), 'utf8'));
+    let exam = await json('assess/start');
+    assert.deepStrictEqual([exam.current.section, exam.current.level], ['code', 2]);
+    for (const [name, body] of [['ask', { question: '정답?' }], ['hint', { id: state.today[0].id }], ['giveup', { id: state.today[0].id }], ['gr/answer', unit], ['cs/reveal', { id: CS[0].id, text: '답' }]]) {
+      assert.strictEqual((await api(name, body)).status, 409, name);
+    }
+    assert.ok(!('tests' in exam.current) && !('sol' in exam.current));
+    await api('assess/flag', { kind: 'paste', chars: 30 });
+    await api('assess/flag', { kind: 'leave' });
+    const shown = [];
+    while (exam.current) {
+      shown.push(exam.current.itemId);
+      exam = await json('assess/submit', { id: exam.current.itemId, skip: true });
+    }
+    assert.strictEqual(shown.length, 15);
+    assert.strictEqual(new Set(shown).size, 15);
+    const done = exam.history[0];
+    assert.deepStrictEqual([done.scores, done.flags.pastes, done.flags.leaves], [{ code: 0, grammar: 0, cs: 0 }, 1, 1]);
+    const saved = JSON.parse(fs.readFileSync(path.join(data, '기록.json'), 'utf8'));
+    assert.deepStrictEqual(saved.code.p, before.code.p, '연습 기록은 그대로다');
+    assert.deepStrictEqual([saved.judge.stage, saved.amount, saved.assess.used.length], [1, 'heavy', 15]);
+    // 두 번째 시험은 다른 문제를 내고, 그만두면 중단으로 남는다
+    exam = await json('assess/start');
+    assert.ok(!shown.includes(exam.current.itemId));
+    exam = await json('assess/quit');
+    assert.deepStrictEqual([exam.current, exam.history[1].flags.quit, exam.history[1].scores.cs], [null, true, 0]);
 
     // 깨진 기록 파일은 덮어쓰지 않는다
     const file = path.join(data, '기록.json');

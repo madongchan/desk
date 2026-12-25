@@ -6,6 +6,7 @@ const { UNITS, RELATED, WARMUP } = require('./grammar.js');
 const { INTERVIEW } = require('./interview.js');
 const { grade, gradeIo, runExample } = require('./server.js');
 const io = require('./io.js');
+const bank = require('./assess-bank.js');
 
 // 입출력형 점검용: 함수형 정답 앞에 입력을 읽고 답을 출력하는 Main 을 붙인다
 const read = type => ({
@@ -37,7 +38,17 @@ public class Program {
   console.log(`문제 ${PROBLEMS.length}개 중 실패 ${bad.length}개, CS 질문 ${CS.length}개`);
   if (bad.length) process.exitCode = 1;
 
-  // 문법: 예제는 돌아가며 출력이 있고, 정답은 통과하고, 빈 뼈대는 통과하지 않는다
+  // 판정 시험 문제: C# 풀이가 JavaScript 풀이가 만든 기댓값을 모두 통과한다
+  const off = [];
+  for (const q of [...bank.CODE, ...bank.GRAMMAR]) {
+    const r = await grade(q, q.sol, 'submit');
+    if (r.verdict !== 'ok') off.push(q.id + ' ' + JSON.stringify(r).slice(0, 600));
+  }
+  off.forEach(w => console.log('FAIL 판정 ' + w));
+  console.log(`판정 문제: 코테 ${bank.CODE.length}, 문법 ${bank.GRAMMAR.length}, CS ${bank.CSQ.length}, 실패 ${off.length}`);
+  if (off.length) process.exitCode = 1;
+
+  // 문법: 예제는 돌아가며 출력이 있고, 정답은 통과하고, 빈 코드 구조는 통과하지 않는다
   const wrong = [];
   for (const u of [...UNITS, WARMUP]) {
     if (u.example) {
@@ -50,7 +61,7 @@ public class Program {
       const run = code => x.kind === 'io' ? gradeIo(code, x.cases) : grade(q, code, 'run');
       const r = await run(x.sol);
       if (r.verdict !== 'ok') wrong.push(x.id + ' 정답 ' + JSON.stringify(r));
-      if (!x.frame || (await run(x.frame)).verdict === 'ok') wrong.push(x.id + ' 뼈대만으로 통과한다');
+      if (!x.frame || (await run(x.frame)).verdict === 'ok') wrong.push(x.id + ' 코드 구조만으로 통과한다');
     }
     console.log('문법 ' + u.id);
   }

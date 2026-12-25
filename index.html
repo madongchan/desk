@@ -1656,8 +1656,8 @@ function paintPractice(el){
   el.hidden=p===null;
   if(p===false)fill(el,h("span",null,"연습: 도우미가 꺼져 있다. tools/kote.vbs 를 더블클릭하면 오늘 분량이 보인다."));
   else if(p==="ask")fill(el,h("span",null,"연습 탭을 한 번 열어 이 PC 접근을 허용하면 오늘 분량이 여기에 보인다."));
-  else if(p)fill(el,h("b",null,p.complete?"✓ 오늘 연습 다 채움":"오늘 연습 "+p.done+" / "+p.total),
-    h("span",null,p.day+"일차 · 연속 "+p.streak+"일"),h("span",{style:"margin-left:auto"},p.complete?"더 하기 →":"이어서 하기 →"));
+  else if(p)fill(el,h("b",null,"오늘 연습 "+p.done+" / "+p.total),
+    h("span",{style:"margin-left:auto"},p.complete?"연습 열기 →":"이어서 하기 →"));
 }
 async function koteToday(){
   if(Date.now()-koteDayAt<15000)return;

@@ -70,13 +70,7 @@ function progress(s, lists, date) {
   s.history = s.history || {};
   s.history[date] = lv;
   for (const old of Object.keys(s.history).sort().slice(0, -30)) delete s.history[old];
-  let streak = 0;
-  for (let d = s.days[date] ? date : core.addDays(date, -1); s.days[d]; d = core.addDays(d, -1)) streak++;
-  const calendar = Array.from({ length: 14 }, (_, i) => {
-    const d = core.addDays(date, i - 13);
-    return { date: d, done: !!s.days[d] };
-  });
-  return { date, day, amount: s.amount, steps, total, done, complete: !!s.days[date], streak, calendar };
+  return { date, day, amount: s.amount, steps, total, done, complete: !!s.days[date] };
 }
 
 module.exports = { AMOUNTS, STEPS, setAmount, today, progress, dayNo };

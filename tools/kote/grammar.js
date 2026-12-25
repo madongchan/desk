@@ -1,4 +1,4 @@
-// 코테에서 쓰는 C# 문법. 처음 배우는 사람 기준: 한 문장 설명 → 짧은 예제 → 값이 바뀌는 과정 → 실행 결과 → 직접 짜기 3개.
+// 코테에서 쓰는 C# 문법. 단원 구성: 한 문장 설명 → 짧은 예제 → 값이 바뀌는 과정 → 실행 결과 → 직접 짜기 3개.
 // 화면에 보이는 코드에는 주석을 넣지 않는다(설명은 글로). 배열 순서가 30일 계획 순서다. 고치거나 더하면 node tools/kote/check.js 로 확인한다
 'use strict';
 const { source, frame } = require('./problems.js');
@@ -35,8 +35,8 @@ ${example.trim().split('\n').map(l => l ? '        ' + l : l).join('\n')}
 });
 
 // ── 1. 기본 ──
-unit('기본', 'types', "숫자와 글자 담기 (변수)",
-  "값을 담는 이름표를 변수라고 하고, 무엇을 담는지(int 정수, double 소수)를 앞에 적는다.",
+unit('기본', 'types', "변수와 자료형 (int, double)",
+  "변수 선언은 자료형(int 정수, double 실수) 뒤에 이름을 적는다.",
   `
 int a = 7;  long b = 1L << 40;  double d = 3.5;  bool ok = a > 3;
 var x = a / 2;
@@ -58,8 +58,8 @@ Console.WriteLine(a / 2.0);
     t("초를 받아 [몇 분, 남은 초] 배열을 돌려준다. 125 면 [2, 5].", 'int[] solution(int sec)', 'return new int[] { sec / 60, sec % 60 };', [[125], [2, 5]], [[59], [0, 59]])
   ]);
 
-unit('기본', 'flow', "반복문: 1부터 n까지 더하기 (for, if)",
-  "sum 이라는 빈 통을 두고 숫자를 하나씩 꺼내 넣는다.",
+unit('기본', 'flow', "반복문과 누적 (for, if)",
+  "누적 변수 sum 을 0 으로 두고 반복문에서 값을 하나씩 더한다.",
   `
 for (int i = 0; i < n; i++) { }
 for (int i = n - 1; i >= 0; i--) { }
@@ -99,8 +99,8 @@ while (n > 0)
 return sum;`, [[1234], 10], [[900], 9])
   ]);
 
-unit('기본', 'array', "칸이 정해진 줄 (배열)",
-  "배열은 번호가 0 부터 붙은 칸 여러 개이고, 번호로 값을 꺼내거나 바꾼다.",
+unit('기본', 'array', "배열 (고정 길이)",
+  "배열은 길이가 고정된 연속 요소이고, 0 부터 시작하는 인덱스로 읽고 쓴다.",
   `
 int[] a = new int[n];
 int[] b = { 3, 1, 2 };
@@ -118,23 +118,23 @@ a[1] = 50;
 Console.WriteLine(string.Join(",", a));
 `,
   "3\n3\n3,50,2",
-  "마지막 칸 번호는 칸 수보다 1 작다. 3칸이면 a[2] 가 마지막이고, a[3] 은 실행 중에 오류가 난다.",
+  "마지막 인덱스는 길이보다 1 작다. 길이 3 이면 a[2] 가 마지막이고, a[3] 은 실행 중에 오류가 난다.",
   [
-    t("첫 칸과 마지막 칸의 합을 돌려준다. [3, 1, 2] 면 5.", "int solution(int[] a)", `return a[0] + a[a.Length - 1];`, [[[3,1,2]],5], [[[7]],14]),
+    t("첫 요소와 마지막 요소의 합을 돌려준다. [3, 1, 2] 면 5.", "int solution(int[] a)", `return a[0] + a[a.Length - 1];`, [[[3,1,2]],5], [[[7]],14]),
     t("배열을 뒤집은 새 배열을 돌려준다. [1, 2, 3] 이면 [3, 2, 1].", 'int[] solution(int[] a)', `
 var b = new int[a.Length];
 for (int i = 0; i < a.Length; i++)
     b[i] = a[a.Length - 1 - i];
 return b;`, [[[1, 2, 3]], [3, 2, 1]], [[[5]], [5]]),
-    t("가장 큰 값의 번호를 돌려준다. 여럿이면 앞의 것. [3, 9, 2, 9] 면 1.", 'int solution(int[] a)', `
+    t("최댓값의 인덱스를 돌려준다. 여럿이면 앞의 것. [3, 9, 2, 9] 면 1.", 'int solution(int[] a)', `
 int best = 0;
 for (int i = 1; i < a.Length; i++)
     if (a[i] > a[best]) best = i;
 return best;`, [[[3, 9, 2, 9]], 1], [[[7]], 0])
   ]);
 
-unit('기본', 'grid', "바둑판 모양 (2차원 배열)",
-  "int[][] 는 배열 여러 줄이고, [줄 번호][칸 번호] 로 값을 꺼낸다.",
+unit('기본', 'grid', "2차원 배열 (int[][])",
+  "int[][] 는 배열의 배열이고 [행][열] 인덱스로 접근한다.",
   `
 int[,] g = new int[h, w];   g[y, x]   g.GetLength(0)   g.GetLength(1)
 int[][] j = new int[h][];   j[0] = new int[w];   j[y][x]   j.Length   j[y].Length
@@ -153,16 +153,16 @@ Console.WriteLine(g.Length);
 Console.WriteLine(g[0].Length);
 `,
   "6\n2\n3",
-  "[줄][칸] 순서를 거꾸로 쓴다. 먼저 몇 번째 줄인지, 그다음 몇 번째 칸인지다.",
+  "[행][열] 순서를 거꾸로 쓴다. 앞이 행, 뒤가 열이다.",
   [
-    t("1번 줄 0번 칸의 값을 돌려준다. {{1,2},{3,4}} 면 3.", "int solution(int[][] g)", `return g[1][0];`, [[[[1,2],[3,4]]],3], [[[[0],[9]]],9]),
-    t("표의 모든 값의 합을 돌려준다. {{1,2},{3,4}} 면 10.", 'int solution(int[][] board)', `
+    t("행 1, 열 0 의 값을 돌려준다. {{1,2},{3,4}} 면 3.", "int solution(int[][] g)", `return g[1][0];`, [[[[1,2],[3,4]]],3], [[[[0],[9]]],9]),
+    t("모든 요소의 합을 돌려준다. {{1,2},{3,4}} 면 10.", 'int solution(int[][] board)', `
 int sum = 0;
 for (int y = 0; y < board.Length; y++)
     for (int x = 0; x < board[y].Length; x++)
         sum += board[y][x];
 return sum;`, [[[[1, 2], [3, 4]]], 10], [[[[5]]], 5]),
-    t("n×n 표의 (y, x) 칸에 y*n+x+1 을 넣고 마지막 줄을 돌려준다. n 이 3 이면 [7, 8, 9].", 'int[] solution(int n)', `
+    t("n×n 배열의 (y, x) 에 y*n+x+1 을 넣고 마지막 행을 돌려준다. n 이 3 이면 [7, 8, 9].", 'int[] solution(int n)', `
 var g = new int[n, n];
 for (int y = 0; y < n; y++)
     for (int x = 0; x < n; x++)
@@ -173,8 +173,8 @@ return row;`, [[3], [7, 8, 9]], [[1], [1]])
   ]);
 
 // ── 2. 문자열 ──
-unit('문자열', 'string', "글자 묶음 (string)",
-  "string 은 글자가 한 줄로 이어진 것이고, 번호로 한 글자를 꺼내거나 일부를 잘라 낸다.",
+unit('문자열', 'string', "문자열 (string)",
+  "string 은 char 의 읽기 전용 시퀀스이고, 인덱스로 문자를 읽거나 Substring 으로 부분 문자열을 만든다.",
   `
 s.Length   s[i]   s[^1]
 s.Substring(start, length)   s[1..3]
@@ -191,7 +191,7 @@ Console.WriteLine(s.Substring(1, 3));
 Console.WriteLine(s.ToUpper());
 `,
   "h\n5\nell\nHELLO",
-  "Substring(1, 3) 의 3 은 끝 번호가 아니라 「몇 글자」다.",
+  "Substring(1, 3) 의 3 은 끝 인덱스가 아니라 길이다.",
   [
     t("문자열의 앞 2글자를 돌려준다. \"hello\" 면 \"he\".", "string solution(string s)", `return s.Substring(0, 2);`, [["hello"],"he"], [["ab"],"ab"]),
     t("앞 3글자를 대문자로 바꿔 돌려준다. \"kotlin\" 이면 \"KOT\".", 'string solution(string s)', 'return s.Substring(0, 3).ToUpper();', [['kotlin'], 'KOT'], [['abc'], 'ABC']),
@@ -201,8 +201,8 @@ Array.Reverse(c);
 return new string(c);`, [['abc'], 'cba'], [['a'], 'a'])
   ]);
 
-unit('문자열', 'char', "글자 하나 계산하기 (char)",
-  "char 는 글자 하나이고, 글자마다 번호가 있어서 빼고 더할 수 있다.",
+unit('문자열', 'char', "char 산술",
+  "char 는 UTF-16 코드 값이라 정수처럼 빼고 더할 수 있다.",
   `
 char.IsDigit(c)  char.IsLetter(c)  char.IsUpper(c)  char.IsLower(c)
 char.ToUpper(c)  char.ToLower(c)
@@ -217,9 +217,9 @@ Console.WriteLine((char)(c + 1));
 Console.WriteLine('7' - '0');
 `,
   "2\nd\n7",
-  "'7' 은 글자라서 그대로 숫자로 바꾸면 55 가 된다. '7' - '0' 으로 빼야 7 이다.",
+  "'7' 은 char 라 그대로 int 로 바꾸면 코드 값 55 가 된다. '7' - '0' 으로 빼야 7 이다.",
   [
-    t("첫 글자가 a 에서 몇 칸 떨어졌는지 돌려준다. \"c\" 면 2.", "int solution(string s)", `char c = s[0];
+    t("첫 문자 - 'a' 값을 돌려준다. \"c\" 면 2.", "int solution(string s)", `char c = s[0];
 return c - 'a';`, [["c"],2], [["a"],0]),
     t("숫자로 된 문자열의 각 자리 합을 돌려준다. \"123\" 이면 6.", 'int solution(string s)', `
 int sum = 0;
@@ -232,8 +232,8 @@ for (int i = 0; i < s.Length; i++)
 return new string(r);`, [['abz', 1], 'bca'], [['a', 26], 'a'])
   ]);
 
-unit('문자열', 'builder', "글자 이어 붙이기 (StringBuilder)",
-  "StringBuilder 는 글자를 뒤에 계속 붙일 때 쓰고, 다 붙인 뒤 ToString() 으로 꺼낸다.",
+unit('문자열', 'builder', "StringBuilder",
+  "StringBuilder 는 가변 문자열 버퍼다. Append 로 이어 붙이고 ToString() 으로 string 을 만든다.",
   `
 using System.Text;
 var sb = new StringBuilder();
@@ -250,7 +250,7 @@ sb.Append(1);
 Console.WriteLine(sb.ToString());
 `,
   "abc1",
-  "맨 위의 using System.Text; (이 도구를 가져오겠다는 줄)를 빼먹으면 실행이 안 된다.",
+  "맨 위의 using System.Text; 를 빼먹으면 실행이 안 된다.",
   [
     t("StringBuilder 로 s 뒤에 ! 를 붙여 돌려준다. \"hi\" 면 \"hi!\".", "string solution(string s)", `var sb = new StringBuilder();
 sb.Append(s);
@@ -267,7 +267,7 @@ sb.Length--;
 return sb.ToString();`, [[3], '1-2-3'], [[1], '1'])
   ]);
 
-unit('문자열', 'split', "자르고 합치기 (Split, Join)",
+unit('문자열', 'split', "Split 과 Join",
   "Split 은 한 문자열을 잘라 배열로 만들고, string.Join 은 배열을 한 문자열로 잇는다.",
   `
 string[] p = s.Split(' ');
@@ -296,8 +296,8 @@ var p = time.Split(':');
 return int.Parse(p[0]) * 60 + int.Parse(p[1]);`, [['01:30'], 90], [['00:05'], 5])
   ]);
 
-unit('문자열', 'parse', "글자와 숫자 바꾸기 (Parse)",
-  "입력으로 받은 \"12\" 는 글자라서, 계산하려면 int.Parse 로 숫자로 바꾼다.",
+unit('문자열', 'parse', "문자열·정수 변환 (Parse)",
+  "입력 \"12\" 는 string 이라 계산하려면 int.Parse 로 int 로 변환한다.",
   `
 int.Parse("12")   long.Parse(s)   double.Parse(s)
 int.TryParse(s, out int v)
@@ -311,16 +311,16 @@ Console.WriteLine("12" + 3);
 Console.WriteLine(n.ToString("D3"));
 `,
   "15\n123\n012",
-  "글자 \"12\" 에 3 을 더하면 15 가 아니라 \"123\" 이다. 먼저 int.Parse 를 한다.",
+  "string \"12\" 에 3 을 더하면 15 가 아니라 \"123\" 이다. 먼저 int.Parse 를 한다.",
   [
-    t("글자로 받은 수에 1 을 더해 돌려준다. \"12\" 면 13.", "int solution(string s)", `return int.Parse(s) + 1;`, [["12"],13], [["0"],1]),
+    t("문자열로 받은 수에 1 을 더해 돌려준다. \"12\" 면 13.", "int solution(string s)", `return int.Parse(s) + 1;`, [["12"],13], [["0"],1]),
     t("문자열 두 수의 합을 문자열로 돌려준다. \"12\", \"30\" 이면 \"42\".", 'string solution(string a, string b)', 'return (int.Parse(a) + int.Parse(b)).ToString();', [['12', '30'], '42'], [['0', '7'], '7']),
     t("분을 \"HH:MM\" 으로 돌려준다. 90 이면 \"01:30\".", 'string solution(int min)', 'return $"{min / 60:D2}:{min % 60:D2}";', [[90], '01:30'], [[5], '00:05'])
   ]);
 
 // ── 3. 자료구조 ──
-unit('자료구조', 'sort', "줄 세우기 (Sort)",
-  "Array.Sort 는 배열 자체를 작은 순서로 바꾸고, Array.Reverse 는 앞뒤를 뒤집는다.",
+unit('자료구조', 'sort', "정렬 (Array.Sort)",
+  "Array.Sort 는 배열을 제자리에서 오름차순 정렬하고, Array.Reverse 는 순서를 뒤집는다.",
   `
 Array.Sort(a);
 Array.Reverse(a);
@@ -350,8 +350,8 @@ Array.Sort(w, (x, y) => x.Length != y.Length
 return w;`, [[['bb', 'a', 'ab']], ['a', 'ab', 'bb']], [[['z', 'y']], ['y', 'z']])
   ]);
 
-unit('자료구조', 'list', "늘어나는 줄 (List)",
-  "List 는 칸 수를 미리 정하지 않고 Add 로 뒤에 계속 넣는 배열이다.",
+unit('자료구조', 'list', "가변 길이 배열 (List)",
+  "List<T> 는 크기가 자동으로 늘어나는 배열이고 Add 로 끝에 추가한다.",
   `
 var list = new List<int>();
 list.Add(x);  list.AddRange(arr);  list.Insert(0, x);
@@ -371,11 +371,11 @@ Console.WriteLine(string.Join(",", list));
   "2\n5\n5,7",
   "개수를 배열처럼 Length 로 쓴다. List 는 Count 다.",
   [
-    t("a 와 b 를 차례로 담은 배열을 돌려준다.", "int[] solution(int a, int b)", `var list = new List<int>();
+    t("a 와 b 를 차례로 넣은 배열을 돌려준다.", "int[] solution(int a, int b)", `var list = new List<int>();
 list.Add(a);
 list.Add(b);
 return list.ToArray();`, [[5,7],[5,7]], [[1,1],[1,1]]),
-    t("짝수만 순서대로 담아 돌려준다. [1, 2, 3, 4] 면 [2, 4].", 'int[] solution(int[] a)', `
+    t("짝수만 순서대로 모아 돌려준다. [1, 2, 3, 4] 면 [2, 4].", 'int[] solution(int[] a)', `
 var r = new List<int>();
 foreach (var x in a)
     if (x % 2 == 0) r.Add(x);
@@ -387,8 +387,8 @@ foreach (var x in a)
 return r.ToArray();`, [[[1, 1, 3, 3, 1]], [1, 3, 1]], [[[4]], [4]])
   ]);
 
-unit('자료구조', 'dict', "이름으로 찾기 (Dictionary)",
-  "Dictionary 는 이름(열쇠)을 대고 값을 저장하고 찾는다.",
+unit('자료구조', 'dict', "Dictionary (키-값)",
+  "Dictionary<TKey,TValue> 는 키로 값을 저장하고 조회한다.",
   `
 var d = new Dictionary<string, int>();
 d[k] = 1;
@@ -407,7 +407,7 @@ Console.WriteLine(d.ContainsKey("kiwi"));
 Console.WriteLine(d.Count);
 `,
   "3\nFalse\n2",
-  "없는 열쇠를 d[\"kiwi\"] 로 읽으면 실행 중에 오류가 난다. 먼저 ContainsKey 로 있는지 본다.",
+  "없는 키를 d[\"kiwi\"] 로 읽으면 실행 중에 오류가 난다. 먼저 ContainsKey 로 있는지 본다.",
   [
     t("name 에 score 를 저장한 뒤 다시 꺼내 돌려준다.", "int solution(string name, int score)", `var d = new Dictionary<string, int>();
 d[name] = score;
@@ -419,7 +419,7 @@ string best = w[0];
 foreach (var (k, v) in d)
     if (v > d[best]) best = k;
 return best;`, [[['a', 'b', 'b']], 'b'], [[['x']], 'x']),
-    t("names 순서대로 점수를 담는다. 없는 이름은 0.", 'int[] solution(string[] ids, int[] scores, string[] names)', `
+    t("names 순서대로 점수를 배열에 넣는다. 없는 이름은 0.", 'int[] solution(string[] ids, int[] scores, string[] names)', `
 var d = new Dictionary<string, int>();
 for (int i = 0; i < ids.Length; i++) d[ids[i]] = scores[i];
 var r = new int[names.Length];
@@ -428,8 +428,8 @@ for (int i = 0; i < names.Length; i++)
 return r;`, [[['a', 'b'], [10, 20], ['b', 'c']], [20, 0]], [[['z'], [1], ['z']], [1]])
   ]);
 
-unit('자료구조', 'hashset', "본 적 있나 (HashSet)",
-  "HashSet 은 같은 값을 한 번만 담아서, 이미 본 값인지 바로 알 수 있다.",
+unit('자료구조', 'hashset', "HashSet (중복 없는 집합)",
+  "HashSet<T> 는 중복 없는 집합이고 포함 여부를 평균 O(1) 에 확인한다.",
   `
 var set = new HashSet<int>(arr);
 set.Add(x)
@@ -447,7 +447,7 @@ Console.WriteLine(set.Contains(2));
   "2\nTrue",
   "set[0] 처럼 번호로 꺼내려고 한다. HashSet 에는 번호가 없다.",
   [
-    t("a 와 b 를 넣고 담긴 개수를 돌려준다. 1, 1 이면 1.", "int solution(int a, int b)", `var set = new HashSet<int>();
+    t("a 와 b 를 넣고 요소 수를 돌려준다. 1, 1 이면 1.", "int solution(int a, int b)", `var set = new HashSet<int>();
 set.Add(a);
 set.Add(b);
 return set.Count;`, [[1,1],1], [[1,2],2]),
@@ -459,7 +459,7 @@ foreach (var x in a)
 return -1;`, [[[3, 1, 4, 1, 3]], 1], [[[1, 2]], -1])
   ]);
 
-unit('자료구조', 'stack', "나중에 넣은 것 먼저 (Stack)",
+unit('자료구조', 'stack', "Stack (LIFO)",
   "Stack 은 마지막에 넣은 것을 가장 먼저 꺼낸다.",
   `
 var st = new Stack<char>();
@@ -481,7 +481,7 @@ Console.WriteLine(st.Count);
 st.Push(a);
 st.Push(b);
 return st.Pop();`, [[1,2],2], [[9,3],3]),
-    t("( ) 의 짝이 맞으면 true 를 돌려준다.", 'bool solution(string s)', `
+    t("( ) 의 괄호 쌍이 맞으면 true 를 돌려준다.", 'bool solution(string s)', `
 var st = new Stack<char>();
 foreach (var c in s)
 {
@@ -505,7 +505,7 @@ Array.Reverse(r);
 return new string(r);`, [['abbac'], 'c'], [['ab'], 'ab'])
   ]);
 
-unit('자료구조', 'queue', "먼저 온 사람 먼저 (Queue)",
+unit('자료구조', 'queue', "Queue (FIFO)",
   "Queue 는 먼저 넣은 것을 먼저 꺼낸다.",
   `
 var q = new Queue<int>();
@@ -532,7 +532,7 @@ return q.Dequeue();`, [[1,2],1], [[9,3],9]),
 var q = new Queue<int>(a);
 for (int i = 0; i < k; i++) q.Enqueue(q.Dequeue());
 return q.Peek();`, [[[1, 2, 3], 1], 2], [[[1, 2, 3], 3], 1]),
-    t("1~n 이 원으로 서서 k번째마다 빠질 때 마지막 번호를 돌려준다.", 'int solution(int n, int k)', `
+    t("1~n 을 원형으로 두고 k번째마다 제거할 때 마지막 번호를 돌려준다.", 'int solution(int n, int k)', `
 var q = new Queue<int>();
 for (int i = 1; i <= n; i++) q.Enqueue(i);
 while (q.Count > 1)
@@ -543,8 +543,8 @@ while (q.Count > 1)
 return q.Peek();`, [[5, 2], 3], [[1, 3], 1])
   ]);
 
-unit('자료구조', 'pqueue', "급한 것 먼저 (PriorityQueue)",
-  "PriorityQueue 는 함께 넣은 번호가 가장 작은 것부터 꺼낸다.",
+unit('자료구조', 'pqueue', "PriorityQueue (최소 우선)",
+  "PriorityQueue 는 함께 넣은 priority 값이 가장 작은 요소부터 Dequeue 한다.",
   `
 var pq = new PriorityQueue<string, int>();
 pq.Enqueue(item, priority);
@@ -561,7 +561,7 @@ Console.WriteLine(pq.Dequeue());
 Console.WriteLine(pq.Dequeue());
 `,
   "골절\n화상",
-  "큰 것부터 나온다고 생각한다. 작은 번호가 먼저다. (프로그래머스에서 되는지는 확인하지 못했다. 시험 전에 한 번 넣어 본다.)",
+  "큰 것부터 나온다고 생각한다. 작은 priority 가 먼저다. (프로그래머스에서 되는지는 확인하지 못했다. 시험 전에 한 번 넣어 본다.)",
   [
     t("PriorityQueue 에 두 수를 넣고 작은 것을 꺼내 돌려준다.", "int solution(int a, int b)", `var pq = new PriorityQueue<int, int>();
 pq.Enqueue(a, a);
@@ -585,8 +585,8 @@ return pq.Dequeue();`, [[[2, 7, 4, 1, 8, 1]], 1], [[[5]], 5])
   ]);
 
 // ── 4. LINQ·수 ──
-unit('LINQ·수', 'linq', "한 줄로 고르고 더하기 (LINQ)",
-  "LINQ 는 배열에 Sum, Where, Select 를 붙여 for 없이 더하고 고르고 바꾼다.",
+unit('LINQ·수', 'linq', "LINQ (Sum, Where, Select)",
+  "LINQ 는 컬렉션의 합계(Sum), 필터(Where), 변환(Select)을 확장 메서드로 처리한다.",
   `
 a.Sum()  a.Max()  a.Min()  a.Average()
 a.Count(x => x > 0)   a.Any(x => x == 1)   a.All(x => x > 0)
@@ -614,8 +614,8 @@ Console.WriteLine(string.Join(",", a.Select(x => x * 10)));
     t("1 부터 n 까지 3 의 배수의 합을 돌려준다. n 이 10 이면 18.", 'int solution(int n)', 'return Enumerable.Range(1, n).Where(x => x % 3 == 0).Sum();', [[10], 18], [[2], 0])
   ]);
 
-unit('LINQ·수', 'order', "기준 정해 줄 세우고 묶기 (OrderBy)",
-  "OrderBy 는 기준을 정해 순서를 맞추고, GroupBy 는 같은 값끼리 묶는다.",
+unit('LINQ·수', 'order', "OrderBy 와 GroupBy",
+  "OrderBy 는 키 기준으로 정렬하고, GroupBy 는 키가 같은 요소를 그룹으로 만든다.",
   `
 a.OrderBy(x => x)  a.OrderByDescending(x => x)
 w.OrderBy(s => s.Length).ThenBy(s => s, StringComparer.Ordinal)
@@ -639,8 +639,8 @@ foreach (var g in n.GroupBy(x => x))
     t("값별 개수를 값이 작은 순서로 돌려준다. [2, 1, 2, 2] 면 [1, 3].", 'int[] solution(int[] a)', 'return a.GroupBy(x => x).OrderBy(g => g.Key).Select(g => g.Count()).ToArray();', [[[2, 1, 2, 2]], [1, 3]], [[[7]], [1]])
   ]);
 
-unit('LINQ·수', 'math', "계산 도구 (Math)",
-  "Math 에는 절댓값, 큰 값, 작은 값 같은 계산이 미리 만들어져 있다.",
+unit('LINQ·수', 'math', "Math 메서드",
+  "Math 는 Abs, Max, Min 같은 정적 메서드를 제공한다.",
   `
 Math.Abs(x)  Math.Max(a, b)  Math.Min(a, b)
 Math.Pow(2, 10)
@@ -659,14 +659,14 @@ Console.WriteLine((7 + 3 - 1) / 3);
   "Math.Ceiling(7 / 3) 으로 올림하려 한다. 7 / 3 이 먼저 2 가 되어 버려 2 가 나온다.",
   [
     t("두 수의 차이를 양수로 돌려준다. 3, 10 이면 7.", "int solution(int a, int b)", `return Math.Abs(a - b);`, [[3,10],7], [[10,3],7]),
-    t("a 개를 b개씩 담을 때 필요한 묶음 수를 돌려준다. 7, 3 이면 3.", 'int solution(int a, int b)', 'return (a + b - 1) / b;', [[7, 3], 3], [[6, 3], 2]),
+    t("a 개를 b 개씩 나눌 때 필요한 묶음 수를 돌려준다. 7, 3 이면 3.", 'int solution(int a, int b)', 'return (a + b - 1) / b;', [[7, 3], 3], [[6, 3], 2]),
     t("n 이 어떤 정수의 제곱이면 true 를 돌려준다.", 'bool solution(int n)', `
 int r = (int)Math.Sqrt(n);
 return r * r == n;`, [[16], true], [[15], false])
   ]);
 
-unit('LINQ·수', 'long', "큰 수 (long)",
-  "int 는 약 21억까지라서, 더 커질 수 있는 합이나 곱에는 long 을 쓴다.",
+unit('LINQ·수', 'long', "long 과 오버플로",
+  "int 의 최댓값은 약 21억이므로 넘을 수 있는 합·곱에는 long 을 쓴다.",
   `
 long sum = 0;  foreach (var x in a) sum += x;
 long p = (long)a * b;
@@ -681,15 +681,15 @@ Console.WriteLine(ok);
 Console.WriteLine(big * big);
 `,
   "10000000000\n1410065408",
-  "long r = a * b; 라고 쓴다. int 끼리 먼저 곱해 넘친 뒤에 long 에 담긴다. (long)a * b 가 맞다.",
+  "long r = a * b; 라고 쓴다. int 곱셈이 먼저 오버플로한 뒤 long 에 대입된다. (long)a * b 가 맞다.",
   [
     t("a 에 1000 을 곱해 long 으로 돌려준다.", "long solution(int a)", `return (long)a * 1000;`, [[3000000],3000000000], [[1],1000]),
     t("두 int 의 곱을 long 으로 돌려준다.", 'long solution(int a, int b)', 'return (long)a * b;', [[100000, 100000], 10000000000], [[3, 4], 12]),
     t("int 배열의 합을 long 으로 돌려준다.", 'long solution(int[] a)', 'return a.Sum(x => (long)x);', [[[2000000000, 2000000000]], 4000000000], [[[1, 2]], 3])
   ]);
 
-unit('LINQ·수', 'base', "2진수 바꾸기 (진법)",
-  "Convert 는 수를 2진수 글자로 바꾸거나 2진수 글자를 다시 수로 바꾼다.",
+unit('LINQ·수', 'base', "진법 변환 (Convert)",
+  "Convert 는 정수를 2진수 문자열로, 2진수 문자열을 정수로 변환한다.",
   `
 Convert.ToString(n, 2)
 Convert.ToInt32("101", 2)
@@ -718,7 +718,7 @@ r.Reverse();
 return string.Join("", r);`, [[45, 3], '1200'], [[5, 2], '101'])
   ]);
 
-unit('LINQ·수', 'number', "나누어떨어지나 (약수·소수)",
+unit('LINQ·수', 'number', "약수·소수 (% 연산)",
   "나머지(%)가 0 이면 나누어떨어지는 것이고, 그런 수를 약수라고 한다.",
   `
 bool IsPrime(int n) { if (n < 2) return false;
@@ -751,9 +751,9 @@ while (b != 0)
 return a;`, [[12, 18], 6], [[7, 3], 1])
   ]);
 
-// ── 5. 알고리즘 뼈대 ──
-unit('알고리즘', 'tuple', "두 값 묶기와 작은 함수",
-  "괄호로 두 값을 한 번에 묶고, solution 안에 작은 함수를 따로 만들 수 있다.",
+// ── 5. 알고리즘 ──
+unit('알고리즘', 'tuple', "튜플과 로컬 함수",
+  "튜플은 여러 값을 괄호로 묶은 값 타입이고, 로컬 함수는 메서드 안에 선언하는 함수다.",
   `
 var p = (y: 1, x: 2);   p.y
 var (a, b) = (1, 2);    (a, b) = (b, a);
@@ -784,8 +784,8 @@ foreach (var x in a) sum += Square(x);
 return sum;`, [[[1, 2, 3]], 14])
   ]);
 
-unit('알고리즘', 'recursion', "자기를 다시 부르기 (재귀)",
-  "함수가 더 작은 문제를 풀려고 자기 자신을 다시 부르는 것이 재귀다.",
+unit('알고리즘', 'recursion', "재귀",
+  "재귀는 함수가 더 작은 입력으로 자기 자신을 호출하는 것이다.",
   `
 int F(int n) {
     if (n <= 1) return 1;
@@ -801,7 +801,7 @@ int Sum(int n)
 Console.WriteLine(Sum(3));
 `,
   "6",
-  "끝내는 조건을 빼먹는다. 함수를 너무 많이 불러 프로그램이 죽는다(Stack overflow 오류).",
+  "끝내는 조건을 빼먹는다. 호출 스택이 넘쳐 Stack overflow 가 난다.",
   [
     t("재귀로 1 부터 n 까지의 합을 돌려준다.", "int solution(int n)", `if (n == 0) return 0;
 return n + solution(n - 1);`, [[3],6], [[10],55]),
@@ -821,8 +821,8 @@ while (n > 0) { sum += n % 10; n /= 10; }
 return solution(sum);`, [[9875], 2], [[5], 5])
   ]);
 
-unit('알고리즘', 'backtrack', "골라 보고 되돌리기 (백트래킹)",
-  "하나를 고르고 다음으로 간 뒤, 돌아오면 고른 것을 빼고 다른 것을 고른다.",
+unit('알고리즘', 'backtrack', "백트래킹",
+  "선택 → 재귀 호출 → 선택 취소를 반복해 모든 경우를 탐색한다.",
   `
 void Perm(int depth) {
     if (depth == n) { return; }
@@ -898,8 +898,8 @@ Go(0);
 return count;`, [['abc'], 6], [['ab'], 2])
   ]);
 
-unit('알고리즘', 'dfs', "한 길 끝까지 가기 (DFS)",
-  "한 곳에 가면 표시하고, 아직 안 간 이웃으로 끝까지 들어갔다가 돌아온다.",
+unit('알고리즘', 'dfs', "DFS",
+  "방문 표시 후 방문하지 않은 이웃을 재귀로 깊이 우선 탐색한다.",
   `
 var visited = new bool[n];
 void Dfs(int v) {
@@ -925,7 +925,7 @@ void Dfs(int v)
 Dfs(0);
 `,
   "0 1 3 2",
-  "가 봤다는 표시를 안 한다. 두 곳 사이를 영원히 왔다 갔다 한다.",
+  "방문 표시를 빠뜨린다. 두 정점 사이를 무한히 오간다.",
   [
     t("0번에서 갈 수 있는 곳의 수(0번 포함)를 돌려준다. next[v] 는 v 와 이어진 번호들이다.", "int solution(int[][] next)", `var visited = new bool[next.Length];
 int count = 0;
@@ -938,7 +938,7 @@ void Dfs(int v)
 }
 Dfs(0);
 return count;`, [[[[1,2],[3],[],[]]],4], [[[[],[]]],1]),
-    t("g[i][j] 가 1 이면 이어진 것이다. 이어진 덩어리 수를 돌려준다.", 'int solution(int n, int[][] g)', `
+    t("g[i][j] 가 1 이면 이어진 것이다. 연결 요소의 수를 돌려준다.", 'int solution(int n, int[][] g)', `
 var visited = new bool[n];
 void Dfs(int v)
 {
@@ -963,8 +963,8 @@ Dfs(0);
 return seen.Count;`, [[4, [[1, 0], [1, 2]]], 3], [[1, []], 1])
   ]);
 
-unit('알고리즘', 'bfs', "가까운 곳부터 퍼지기 (BFS)",
-  "Queue 에 넣은 순서대로 꺼내면 시작점에서 가까운 칸부터 방문한다.",
+unit('알고리즘', 'bfs', "BFS",
+  "Queue 에서 꺼내는 순서가 시작점에서 거리가 가까운 순서다.",
   `
 var dist = new int[h, w];
 var q = new Queue<(int y, int x)>();
@@ -999,7 +999,7 @@ while (q.Count > 0)
 Console.WriteLine(string.Join(",", dist));
 `,
   "1,2,3,4,5",
-  "가 봤다는 표시를 꺼낼 때 한다. 줄에 넣을 때 해야 같은 칸이 두 번 안 들어간다.",
+  "방문 표시를 Dequeue 때 한다. Enqueue 때 해야 같은 칸이 두 번 들어가지 않는다.",
   [
     t("0번 칸에서 마지막 칸까지의 칸 수를 Queue 로 구한다. n 이 5 면 5.", "int solution(int n)", `var dist = new int[n];
 var q = new Queue<int>();
@@ -1055,8 +1055,8 @@ while (q.Count > 0)
 return dist[y];`, [[1, 10], 4], [[5, 5], 0])
   ]);
 
-unit('알고리즘', 'binary', "반씩 버려 찾기 (이분 탐색)",
-  "순서대로 놓인 배열에서 가운데를 보고 필요 없는 절반을 버린다.",
+unit('알고리즘', 'binary', "이분 탐색",
+  "정렬된 배열에서 중앙값과 비교해 탐색 범위를 절반씩 줄인다.",
   `
 int i = Array.BinarySearch(a, x);
 long lo = 최소, hi = 최대;
@@ -1078,7 +1078,7 @@ while (lo <= hi)
 }
 `,
   "3",
-  "순서대로가 아닌 배열에 쓴다. 반을 버려도 되는 까닭이 「순서대로 있어서」다.",
+  "정렬되지 않은 배열에 쓴다. 절반을 버릴 수 있는 근거가 정렬이다.",
   [
     t("작은 순서의 a 에서 x 의 번호를 돌려준다. 없으면 -1.", "int solution(int[] a, int x)", `int lo = 0, hi = a.Length - 1;
 while (lo <= hi)
@@ -1109,8 +1109,8 @@ while (lo < hi)
 return (int)lo;`, [[[8, 7, 5], 4], 4], [[[10], 3], 3])
   ]);
 
-unit('알고리즘', 'twopointer', "미리 더해 두기 (누적 합)",
-  "앞에서부터의 합을 미리 적어 두면 구간 합을 빼기 한 번으로 구한다.",
+unit('알고리즘', 'twopointer', "누적 합",
+  "접두사 합 배열을 만들면 구간 합을 뺄셈 한 번(O(1))으로 구한다.",
   `
 var pre = new long[n + 1];
 for (int i = 0; i < n; i++) pre[i + 1] = pre[i] + a[i];
@@ -1130,7 +1130,7 @@ Console.WriteLine(string.Join(",", pre));
 Console.WriteLine(pre[4] - pre[1]);
 `,
   "0,1,3,6,10\n9",
-  "pre 를 a 와 같은 크기로 만든다. 「0개의 합」 칸이 있어야 해서 한 칸 더 필요하다.",
+  "pre 를 a 와 같은 크기로 만든다. 0개의 합을 저장할 pre[0] 이 필요해 길이가 1 더 크다.",
   [
     t("누적 합 배열을 만들어 전체 합을 돌려준다.", "int solution(int[] a)", `var pre = new int[a.Length + 1];
 for (int i = 0; i < a.Length; i++)
@@ -1153,8 +1153,8 @@ for (int r = 0; r < a.Length; r++)
 return best;`, [[[2, 1, 3, 1, 1], 5], 3], [[[9], 1], 0])
   ]);
 
-unit('알고리즘', 'dp', "적어 두고 다시 쓰기 (DP)",
-  "작은 문제의 답을 배열에 적어 두고 그것으로 큰 답을 만든다.",
+unit('알고리즘', 'dp', "DP (동적 계획법)",
+  "부분 문제의 답을 배열에 저장하고 점화식으로 큰 답을 계산한다.",
   `
 var dp = new long[n + 1];
 dp[0] = 1;
@@ -1172,7 +1172,7 @@ for (int i = 2; i <= 5; i++)
 Console.WriteLine(dp[5]);
 `,
   "8",
-  "n 이 작을 때(0, 1) 칸이 모자라 오류가 난다. 배열을 넉넉히 만든다.",
+  "n 이 작을 때(0, 1) 배열 길이가 모자라 범위 오류가 난다. 길이를 n+1 이상으로 둔다.",
   [
     t("dp[i] = dp[i - 1] + 2 표를 만들어 dp[n] 을 돌려준다(dp[0] = 0).", "int solution(int n)", `var dp = new int[n + 1];
 dp[0] = 0;
@@ -1200,8 +1200,8 @@ const fn = (q, signature, body, ...cases) => {
   return { q, kind: 'fn', ret, params: list.split(', ').map(p => p.split(' ')), body: body.trim() + '\n', cases };
 };
 
-unit('기본', 'using', 'using 적기 (도구 상자 가져오기)',
-  "List, Sum 같은 도구를 쓰려면 그 도구가 든 곳을 파일 맨 위에 using 줄로 적는다.",
+unit('기본', 'using', 'using 지시문 (네임스페이스)',
+  "List, Sum 처럼 다른 네임스페이스의 타입과 메서드를 쓰려면 파일 맨 위에 using 지시문을 적는다.",
   `
 using System;
 using System.Collections.Generic;
@@ -1226,7 +1226,7 @@ public static class Example {
   '합 3',
   '「... could not be found」 오류가 나면 이름을 잘못 쳤거나 using 을 빼먹은 것이다.',
   [
-    fn("using 부터 직접 친다. List 에 a 를 담고 담긴 개수를 돌려준다.", 'int solution(int a)', `
+    fn("using 부터 직접 친다. List 에 a 를 추가하고 요소 수를 돌려준다.", 'int solution(int a)', `
 using System.Collections.Generic;
 
 public class Solution {
@@ -1385,10 +1385,10 @@ const TRACE = {
   types: [["실행한 줄","a","화면에 나온 것"],["int a = 7;","7",""],["Console.WriteLine(a / 2);","7","3"],["Console.WriteLine(a % 2);","7","1"],["Console.WriteLine(a / 2.0);","7","3.5"]],
   flow: [["반복","i","sum"],["시작 전","","0"],["1번째","1","1"],["2번째","2","3"],["3번째","3","6"],["4번째","4","10"],["5번째","5","15"]],
   array: [["실행한 줄","a[0]","a[1]","a[2]","화면에 나온 것"],["int[] a = { 3, 1, 2 };","3","1","2",""],["Console.WriteLine(a[0]);","3","1","2","3"],["Console.WriteLine(a.Length);","3","1","2","3"],["a[1] = 50;","3","50","2",""],["Console.WriteLine(string.Join(\",\", a));","3","50","2","3,50,2"]],
-  grid: [["줄 번호","0번 칸","1번 칸","2번 칸"],["0번 줄","1","2","3"],["1번 줄","4","5","6"]],
-  string: [["번호","0","1","2","3","4"],["s 의 글자","h","e","l","l","o"],["s.Substring(1, 3)","","e","l","l",""]],
-  char: [["식","계산","결과"],["c - 'a'","'c' 는 'a' 에서 두 칸 뒤","2"],["(char)(c + 1)","'c' 의 다음 글자","d"],["'7' - '0'","'7' 은 '0' 에서 일곱 칸 뒤","7"]],
-  builder: [["실행한 줄","sb 안의 글자"],["var sb = new StringBuilder();","(비어 있음)"],["sb.Append(\"ab\");","ab"],["sb.Append('c');","abc"],["sb.Append(1);","abc1"]],
+  grid: [["행","열 0","열 1","열 2"],["행 0","1","2","3"],["행 1","4","5","6"]],
+  string: [["인덱스","0","1","2","3","4"],["s 의 글자","h","e","l","l","o"],["s.Substring(1, 3)","","e","l","l",""]],
+  char: [["식","계산","결과"],["c - 'a'","'c' 코드 - 'a' 코드","2"],["(char)(c + 1)","'c' 코드 + 1","d"],["'7' - '0'","'7' 코드 - '0' 코드","7"]],
+  builder: [["실행한 줄","sb 내용"],["var sb = new StringBuilder();","(비어 있음)"],["sb.Append(\"ab\");","ab"],["sb.Append('c');","abc"],["sb.Append(1);","abc1"]],
   split: [["실행한 줄","p[0]","p[1]","p[2]","화면에 나온 것"],["string[] p = s.Split(' ');","a","b","c",""],["Console.WriteLine(p.Length);","a","b","c","3"],["Console.WriteLine(p[1]);","a","b","c","b"],["Console.WriteLine(string.Join(\"-\", p));","a","b","c","a-b-c"]],
   parse: [["실행한 줄","n","화면에 나온 것"],["int n = int.Parse(\"12\");","12",""],["Console.WriteLine(n + 3);","12","15"],["Console.WriteLine(\"12\" + 3);","12","123"],["Console.WriteLine(n.ToString(\"D3\"));","12","012"]],
   sort: [["실행한 줄","a"],["int[] a = { 3, 1, 2 };","3, 1, 2"],["Array.Sort(a);","1, 2, 3"],["Array.Reverse(a);","3, 2, 1"]],
@@ -1397,11 +1397,11 @@ const TRACE = {
   hashset: [["실행한 줄","set 안","set.Count"],["var set = new HashSet<int>();","(비어 있음)","0"],["set.Add(1);","1","1"],["set.Add(1);","1","1"],["set.Add(2);","1, 2","2"]],
   stack: [["실행한 줄","st 안 (오른쪽이 위)","화면에 나온 것"],["st.Push(1);","1",""],["st.Push(2);","1, 2",""],["Console.WriteLine(st.Peek());","1, 2","2"],["Console.WriteLine(st.Pop());","1","2"],["Console.WriteLine(st.Count);","1","1"]],
   queue: [["실행한 줄","q 안 (왼쪽이 앞)","화면에 나온 것"],["q.Enqueue(\"kim\");","kim",""],["q.Enqueue(\"lee\");","kim, lee",""],["Console.WriteLine(q.Dequeue());","lee","kim"],["Console.WriteLine(q.Peek());","lee","lee"],["Console.WriteLine(q.Count);","lee","1"]],
-  pqueue: [["실행한 줄","안에 있는 것(번호)","화면에 나온 것"],["pq.Enqueue(\"감기\", 3);","감기(3)",""],["pq.Enqueue(\"골절\", 1);","감기(3), 골절(1)",""],["pq.Enqueue(\"화상\", 2);","감기(3), 골절(1), 화상(2)",""],["Console.WriteLine(pq.Dequeue());","감기(3), 화상(2)","골절"],["Console.WriteLine(pq.Dequeue());","감기(3)","화상"]],
+  pqueue: [["실행한 줄","내부 요소(priority)","화면에 나온 것"],["pq.Enqueue(\"감기\", 3);","감기(3)",""],["pq.Enqueue(\"골절\", 1);","감기(3), 골절(1)",""],["pq.Enqueue(\"화상\", 2);","감기(3), 골절(1), 화상(2)",""],["Console.WriteLine(pq.Dequeue());","감기(3), 화상(2)","골절"],["Console.WriteLine(pq.Dequeue());","감기(3)","화상"]],
   linq: [["식","결과"],["a","1, 2, 3, 4"],["a.Sum()","10"],["a.Max()","4"],["a.Where(x => x % 2 == 0)","2, 4"],["a.Select(x => x * 10)","10, 20, 30, 40"]],
-  order: [["식","결과"],["w","ccc, a, bb"],["w.OrderBy(s => s.Length)","a, bb, ccc"],["n.GroupBy(x => x) 의 첫 묶음","Key 2, Count 2"],["n.GroupBy(x => x) 의 둘째 묶음","Key 1, Count 1"]],
+  order: [["식","결과"],["w","ccc, a, bb"],["w.OrderBy(s => s.Length)","a, bb, ccc"],["n.GroupBy(x => x) 의 첫 그룹","Key 2, Count 2"],["n.GroupBy(x => x) 의 둘째 그룹","Key 1, Count 1"]],
   math: [["식","결과"],["Math.Abs(-3)","3"],["Math.Max(2, 9)","9"],["Math.Min(2, 9)","2"],["(7 + 3 - 1) / 3","3"]],
-  long: [["식","계산하는 종류","결과"],["(long)big * big","long","10000000000"],["big * big","int (넘친다)","1410065408"]],
+  long: [["식","연산 자료형","결과"],["(long)big * big","long","10000000000"],["big * big","int (오버플로)","1410065408"]],
   base: [["식","결과"],["Convert.ToString(5, 2)","\"101\""],["Convert.ToInt32(\"110\", 2)","6"],["\"101\".PadLeft(8, '0')","\"00000101\""]],
   number: [["i","12 % i","count"],["1","0","1"],["2","0","2"],["3","0","3"],["4","0","4"],["5","2","4"],["6","0","5"],["7~11","0 아님","5"],["12","0","6"]],
   tuple: [["실행한 줄","p.y, p.x","a, b","화면에 나온 것"],["var p = (y: 1, x: 2);","1, 2","",""],["Console.WriteLine(p.x);","1, 2","","2"],["var (a, b) = p;","1, 2","1, 2",""],["Console.WriteLine(Twice(a + b));","1, 2","1, 2","6"]],
@@ -1412,16 +1412,16 @@ const TRACE = {
   binary: [["반복","lo","hi","mid","a[mid]","한 일"],["1번째","0","4","2","5","7 보다 작다 → lo = 3"],["2번째","3","4","3","7","찾았다 → 3 출력"]],
   twopointer: [["i","a[i]","pre[i + 1]"],["0","1","1"],["1","2","3"],["2","3","6"],["3","4","10"]],
   dp: [["i","계산","dp[i]"],["0","처음 값","1"],["1","처음 값","1"],["2","1 + 1","2"],["3","2 + 1","3"],["4","3 + 2","5"],["5","5 + 3","8"]],
-  using: [["쓰려는 것","맨 위에 적는 줄"],["Console, Math, Array","using System;"],["List, Dictionary, Stack, Queue","using System.Collections.Generic;"],["Sum, Max, Where, OrderBy","using System.Linq;"],["StringBuilder","using System.Text;"]],
+  using: [["쓰려는 타입·메서드","맨 위에 적는 줄"],["Console, Math, Array","using System;"],["List, Dictionary, Stack, Queue","using System.Collections.Generic;"],["Sum, Max, Where, OrderBy","using System.Linq;"],["StringBuilder","using System.Text;"]],
   stdin: [["i","p[i]","sum"],["시작 전","","0"],["0","\"1\"","1"],["1","\"2\"","3"],["2","\"3\"","6"]],
-  stdout: [["i","sb 안의 글자"],["1","1"],["2","1, 2 (줄마다)"],["3","1, 2, 3 (줄마다)"]]
+  stdout: [["i","sb 내용"],["1","1"],["2","1, 2 (줄마다)"],["3","1, 2, 3 (줄마다)"]]
 };
 for (const u of UNITS) u.trace = TRACE[u.id];
 
 // 오늘 분량을 시작할 때 하나씩 돌아가며 친다. 단원 목록에는 넣지 않는다
 const WARMUP = {
-  id: 'warmup', stage: 1, group: '손풀기', title: '손풀기: 뼈대 직접 치기',
-  when: '코드를 쓰기 전에 늘 먼저 치는 줄들을 빈 화면에서 쳐 본다.',
+  id: 'warmup', stage: 1, group: '손풀기', title: '손풀기: using·class·Main 직접 치기',
+  when: 'using 지시문, class, Main 선언을 빈 화면에서 직접 입력한다.',
   example: '', output: '', stdin: '', mistake: '세미콜론과 중괄호 짝을 빠뜨린다.', sheet: '', trace: [],
   tasks: [
     { id: 'warmup-1', q: 'using System; 을 적고, class Program 안의 static void Main 에서 hi 를 출력한다.', kind: 'io', ret: '', params: [], cases: [['', 'hi']],
