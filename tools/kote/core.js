@@ -4,6 +4,7 @@ const STREAK = 3;               // 힌트 없이 이만큼 이어 풀면 다음 
 const MANY = 2;                 // 힌트를 이만큼 보면 다시 풀 문제
 const GAPS = { 1: 3, 2: 7 };    // 3일 뒤, 그 다음 7일 뒤
 
+const MINUTES = [5, 8, 10, 12, 20, 25];   // 코테 단계별 목표 시간
 const addDays = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 const perDay = n => Math.min(10, Math.max(3, Math.round(Number(n)) || 5));
 const fresh = () => ({ perDay: 5, level: 1, streak: 0, p: {}, day: { date: '', ids: [] } });
@@ -24,6 +25,7 @@ function today(s, problems, date) {
     for (const id of due) {
       const r = s.p[id];
       Object.assign(r, { hints: 0, done: '', gaveUp: false, due: '', shown: false, round: r.round + 1 });
+      for (const k of ['fails', 'frame', 'asked', 'start', 'secs', 'help', 'verdict', 'follow', 'deep']) delete r[k];
       s.day.ids.push(id);
     }
   }
@@ -44,6 +46,11 @@ function finish(s, q, date, gaveUp) {
   if (r.done) return;
   r.done = date;
   r.gaveUp = !!gaveUp;
+  r.at = date;
+  // 1 도움을 받음, 2 혼자 풂, 3 첫 제출에 목표 시간 안 (또는 복습에서 다시 혼자)
+  const helped = gaveUp || r.hints > 0 || r.frame || r.asked || r.fails > 1;
+  const quick = !r.fails && r.secs && r.secs <= MINUTES[q.stage - 1] * 60;
+  r.score = helped ? 1 : quick || r.round > 1 && !r.fails ? 3 : 2;
   const clean = !gaveUp && r.hints === 0;
   if (gaveUp || r.hints >= MANY) { r.box = 1; r.due = addDays(date, GAPS[1]); }
   else if (r.box === 1) { r.box = 2; r.due = addDays(date, GAPS[2]); }
@@ -61,9 +68,11 @@ function csFinish(s, id, date, ok) {
   if (r.done) return;
   r.done = date;
   r.ok = !!ok;
+  r.at = date;
   const good = ok && r.hints < MANY;
+  r.score = !good ? 1 : !r.hints && (r.verdict === '맞음' || r.deep || r.round > 1) ? 3 : 2;
   r.box = !good ? 1 : r.box && r.box < 3 ? r.box + 1 : 0;
   r.due = r.box ? addDays(date, CS_GAPS[r.box]) : '';
 }
 
-module.exports = { freshCs, csFinish, csPerDay, fresh, rec, today, more, finish, perDay, addDays, STREAK };
+module.exports = { freshCs, csFinish, csPerDay, fresh, rec, today, more, finish, perDay, addDays, STREAK, MINUTES };

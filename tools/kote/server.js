@@ -9,6 +9,7 @@ const { spawn } = require('node:child_process');
 const core = require('./core.js');
 const plan = require('./plan.js');
 const io = require('./io.js');
+const skill = require('./skill.js');
 const { STAGES, PROBLEMS, frame } = require('./problems.js');
 const { UNITS, RELATED, WARMUP } = require('./grammar.js');
 const { CS } = require('./cs.js');
@@ -40,7 +41,7 @@ function load() {
   }
   // 깨진 파일은 덮어쓰지 않고 멈춘다
   const s = JSON.parse(text);
-  return { code: s.code || core.fresh(), cs: s.cs || core.freshCs(), iv: s.iv || freshIv(), gr: s.gr || freshGr(), days: s.days || {}, amount: s.amount, warm: s.warm, warmSeen: s.warmSeen };
+  return { ...s, code: s.code || core.fresh(), cs: s.cs || core.freshCs(), iv: s.iv || freshIv(), gr: s.gr || freshGr(), days: s.days || {} };
 }
 function save(s) {
   fs.mkdirSync(DATA, { recursive: true });
@@ -348,6 +349,7 @@ function unitView(s, u) {
   const warm = u.id === 'warmup', date = localDate();
   const r = s.gr.p[u.id] || {}, round = warm ? date : r.round || 1;
   return {
+    level: warm ? 0 : skill.levels(s, LISTS()).gr[u.id],
     id: u.id, title: u.title, topic: u.group, when: u.when, example: u.example, stdin: u.stdin, output: u.output, mistake: u.mistake, trace: u.trace,
     done: warm ? s.warm === date : !!r.done, ok: !!r.ok, round, due: warm ? '' : r.due || '',
     tasks: tasksOf(s, u).map(x => {
@@ -369,12 +371,39 @@ function grMark(s, u, task, what) {
   const r = core.rec(s.gr, u.id), date = localDate();
   r.passed = r.passed || {};
   r.seen = r.seen || {};
-  if (what === 'ok') r.passed[task.id] = r.round;
-  else {
+  r.scores = r.scores || {};
+  r.fails = r.fails || {};
+  r.at = date;
+  if (what === 'ok') {
+    if (r.passed[task.id] === r.round) return;
+    const fails = r.fails[task.id] || 0, helped = r.seen[task.id] === r.round || r.help?.[task.id] === r.round || fails > 2;
+    r.scores[task.id] = helped ? 1 : r.round > 1 && !fails ? 3 : 2;
+    r.passed[task.id] = r.round;
+  } else {
+    if (what === 'seen') r.scores[task.id] = 1;
+    else r.fails[task.id] = (r.fails[task.id] || 0) + 1;
     if (what === 'seen') r.seen[task.id] = r.round;
     if (!r.done) Object.assign(r, { miss: r.round, box: 1, due: core.addDays(date, 1) });
   }
   if (u.tasks.every(x => r.passed[x.id] === r.round)) core.csFinish(s.gr, u.id, date, r.miss !== r.round);
+}
+// 틀 보기나 물어보기를 쓰면 적어 둔다 (실력 셈에 쓴다)
+function helped(s, kind, id, task, what) {
+  if (kind === 'code') {
+    const r = core.rec(s.code, problemOf(id).id);
+    if (!r.done) r[what] = true;
+  } else if (kind === 'gr' && task && id !== 'warmup') {
+    const r = core.rec(s.gr, unitOf(id).id);
+    r.help = { ...r.help, [task]: r.round };
+  }
+}
+// 낼 순서가 바뀌면 오늘 몫에서 아직 안 끝낸 것을 다시 고른다
+function repick(s) {
+  for (const [key] of plan.STEPS) {
+    const set = s[key];
+    set.day.ids = set.day.ids.filter(id => set.p[id]?.done || set.p[id]?.round > 1);
+    set.day.why = {};
+  }
 }
 const answerOf = b => need(typeof b.text === 'string' && b.text.trim().length >= 2 && b.text.length <= 5000 && b.text.trim(), '먼저 적은 답이');
 
@@ -398,7 +427,7 @@ function overview(s) {
     return { today: k.day.ids.map(id => row(list.find(q => q.id === id))).filter(Boolean), all: list.map(row) };
   };
   return {
-    stages: STAGES, progress, warm: { done: s.warm === date, title: WARM.title },
+    stages: STAGES, progress, placed: !!s.placed || Object.keys(s.days).length > 0, checks: skill.CHECKS.map(c => c[0]), warm: { done: s.warm === date, title: WARM.title },
     today: ids.map(id => PROBLEMS.find(q => q.id === id)).filter(Boolean).map(row), all: PROBLEMS.map(row),
     cs: talk(s.cs, csItems()), iv: talk(s.iv, ivItems()), gr: talk(s.gr, GRAMMAR)
   };
@@ -410,6 +439,7 @@ function problemView(s, q) {
     id: q.id, title: q.title, stage: q.stage, desc: q.desc, ret: q.ret, params: q.params, limits: q.limits, ex: q.ex, frame: frame(q.sol, q), ioFrame: frame(q.sol, { kind: 'io' }),
     hints: q.hints.slice(0, r.hints || 0), hintTotal: q.hints.length, done: !!r.done, gaveUp: !!r.gaveUp, round: r.round || 1,
     solution: r.done ? q.sol : null,
+    why: s.code.day.why?.[q.id] || '', depth: skill.depthOf(s, LISTS(), q), minutes: core.MINUTES[q.stage - 1], started: r.done ? 0 : r.start || 0,
     io: { ...io.format(q.params, q.ret), ex: ioCases(q, q.ex) },
     grammar: (RELATED[q.id] || []).map(id => ({ id, title: unitOf(id).title }))
   };
@@ -418,7 +448,8 @@ function csView(s, q, set) {
   const r = s[set].p[q.id] || {};
   return {
     id: q.id, topic: q.topic, q: q.q, hints: q.hints.slice(0, r.hints || 0), hintTotal: q.hints.length,
-    done: !!r.done, ok: !!r.ok, round: r.round || 1, answer: r.shown || r.done ? q.a : null
+    done: !!r.done, ok: !!r.ok, round: r.round || 1, answer: r.shown || r.done ? q.a : null,
+    verdict: r.verdict || '', follow: r.follow || '', why: s[set].day.why?.[q.id] || ''
   };
 }
 
@@ -432,6 +463,7 @@ const API = {
   ask: async b => {
     const question = need(typeof b.question === 'string' && b.question.trim().slice(0, 2000), '질문이');
     const { text, solving } = askContext(load(), b);
+    if (solving) update(s => helped(s, b.kind, b.id, b.task, 'asked'));
     const history = (Array.isArray(b.history) ? b.history : []).slice(-4)
       .map(x => `나: ${String(x?.q).slice(0, 1000)}\n답: ${String(x?.a).slice(0, 2000)}`).join('\n');
     const input = `${text}\n\n[내 코드]\n${String(b.code || '없음').slice(0, 8000)}\n\n[마지막 실행 결과]\n${String(b.error || '없음').slice(0, 2000)}\n\n[앞 대화]\n${history || '없음'}\n\n[이번 질문]\n${question}`;
@@ -442,15 +474,43 @@ const API = {
     if (require.main === module) setTimeout(() => process.exit(0), 200);
     return { ok: true };
   },
-  more: b => update(s => ({ id: b.gr ? core.more(s.gr, GRAMMAR) : b.cs || b.iv ? core.more(s[setOf(b)], items(setOf(b))) : core.more(s.code, plan.byStage(PROBLEMS, plan.stageOf(plan.dayNo(s, localDate())))) })),
-  problem: b => problemView(load(), problemOf(b.id)),
+  more: b => update(s => ({ id: b.gr ? core.more(s.gr, skill.order(s, LISTS(), 'gr').list) : b.cs || b.iv ? core.more(s[setOf(b)], skill.order(s, LISTS(), setOf(b)).list) : core.more(s.code, skill.order(s, LISTS(), 'code').list) })),
+  problem: b => update(s => {
+    const q = problemOf(b.id), r = core.rec(s.code, q.id);
+    if (!r.done) r.start ||= Date.now();
+    return problemView(s, q);
+  }),
+  frame: b => update(s => { helped(s, b.kind, b.id, b.task, 'frame'); return { ok: true }; }),
+  skill: () => update(s => { progressOf(s); return skill.report(s, LISTS(), localDate()); }),
+  // 실력 확인: 통과하면 거기까지의 단원을 아는 것으로 치고 다음 확인으로, 틀리거나 그만두면 끝
+  place: async b => {
+    const at = skill.CHECKS.findIndex(c => c[0] === b.id);
+    let result = {};
+    if (!b.skip) {
+      need(at >= 0, '그런 확인이');
+      const task = unitOf(b.id).tasks[0];
+      result = await grade({ ...task, ex: task.cases, tests: [] }, codeOf(b), 'run');
+    }
+    return update(s => {
+      const ok = result.verdict === 'ok';
+      if (ok) {
+        const known = s.known = s.known || {};
+        for (const u of GRAMMAR.slice(0, GRAMMAR.findIndex(u => u.id === b.id) + 1)) known[u.id] = true;
+        known['stage' + skill.CHECKS[at][1]] = true;
+      }
+      const next = ok ? skill.CHECKS[at + 1]?.[0] || null : null;
+      if (!next) { s.placed = true; repick(s); }
+      return { ...result, next };
+    });
+  },
   hint: b => update(s => {
     const q = problemOf(b.id), r = core.rec(s.code, q.id);
     r.hints = Math.min(q.hints.length, r.hints + 1);
     return problemView(s, q);
   }),
   giveup: b => update(s => {
-    const q = problemOf(b.id);
+    const q = problemOf(b.id), r = core.rec(s.code, q.id);
+    if (r.start) r.secs ||= Math.round((Date.now() - r.start) / 1000);
     core.finish(s.code, q, localDate(), true);
     return problemView(s, q);
   }),
@@ -459,7 +519,13 @@ const API = {
     const submit = b.mode === 'submit';
     const result = b.io ? await gradeIo(codeOf(b), ioCases(q, submit ? [...q.ex, ...q.tests] : q.ex), submit)
       : await grade(q, codeOf(b), b.mode, customOf(q, b.custom));
-    if (b.mode === 'submit' && result.verdict === 'ok') update(s => core.finish(s.code, q, localDate(), false));
+    if (submit) update(s => {
+      const r = core.rec(s.code, q.id);
+      if (r.done) return;
+      if (result.verdict !== 'ok') { r.fails = (r.fails || 0) + 1; return; }
+      if (r.start) r.secs = Math.round((Date.now() - r.start) / 1000);
+      core.finish(s.code, q, localDate(), false);
+    });
     return result;
   },
   review: async b => {
@@ -498,9 +564,21 @@ const API = {
   },
   'cs/grade': async b => {
     const q = questionOf(b), set = setOf(b);
+    const follow = b.follow ? need(load()[set].p[q.id]?.follow, '꼬리 질문이') : '';
     const review = await askClaude(set === 'iv' ? IV_SYSTEM : CS_SYSTEM,
-      `[질문] ${q.q}\n\n[${set === 'iv' ? '참고: 답에 넣을 것과 답 뼈대' : '기준 답'}]\n${q.a}\n\n[지원자의 답]\n${answerOf(b)}`);
-    return update(s => { core.rec(s[set], q.id).shown = true; return { ...csView(s, q, set), review }; });
+      `[질문] ${follow || q.q}\n\n[${follow ? '앞 질문 「' + q.q + '」의 기준 답' : set === 'iv' ? '참고: 답에 넣을 것과 답 뼈대' : '기준 답'}]\n${q.a}\n\n[지원자의 답]\n${answerOf(b)}`);
+    const verdict = /판정\s*:\s*(맞음|부분|틀림)/.exec(review)?.[1] || '';
+    return update(s => {
+      const r = core.rec(s[set], q.id);
+      r.shown = true;
+      if (follow) {
+        if (verdict === '맞음') { r.deep = true; if (r.done && r.ok) r.score = 3; }
+      } else {
+        r.verdict = verdict;
+        r.follow = /꼬리 질문\s*:\s*(.+)/.exec(review)?.[1].trim() || '';
+      }
+      return { ...csView(s, q, set), review };
+    });
   },
   'cs/mark': b => update(s => {
     const q = questionOf(b), set = setOf(b), r = core.rec(s[set], q.id);
@@ -558,7 +636,7 @@ function createServer() {
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
         let job;
-        if (['run', 'gr/run', 'gr/example'].includes(name)) { job = busy.then(() => API[name](body)); busy = job.catch(() => {}); }
+        if (['run', 'place', 'gr/run', 'gr/example'].includes(name)) { job = busy.then(() => API[name](body)); busy = job.catch(() => {}); }
         else job = API[name](body);
         send(200, await job);
       } catch (e) {

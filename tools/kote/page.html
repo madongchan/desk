@@ -99,6 +99,11 @@ button.cta{font-size:16px;padding:12px 22px}
 .cal span{height:34px;border-radius:7px;background:var(--fill);display:grid;place-items:center;font-size:12px;color:var(--fg3)}
 .cal span.on{background:var(--blue);color:var(--on-blue);font-weight:700}
 .cal span.now{outline:2px solid var(--blue)}
+.skill{display:grid;grid-template-columns:minmax(0,1fr) 96px 150px;gap:10px;align-items:center;margin:5px 0;font-size:13px}
+.bars{display:flex;gap:3px}
+.bars i{flex:1;height:10px;border-radius:3px;background:var(--fill-2)}
+.bars i.on{background:var(--blue)}
+.why{font-size:12.5px;color:var(--fg3);margin:0 6px 4px 22px}
 .dots{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--fg3);margin-bottom:8px}
 .dots i{width:22px;height:5px;border-radius:3px;background:var(--fill-2)}
 .dots i.on{background:var(--blue)}
@@ -140,6 +145,7 @@ main.talk>section{overflow:auto;padding:16px 22px;min-height:0;max-width:860px}
     <button id="tab-gr">문법</button>
     <button id="tab-cs">CS</button>
     <button id="tab-iv">면접</button>
+    <button id="tab-me">내 실력</button>
   </div>
   <span id="progress" class="dim"></span>
   <span class="sp"></span>
@@ -221,6 +227,7 @@ function plainCompile(errors){
 const plainRuntime=err=>Object.entries(RUNTIME).find(([k])=>err.includes(k))?.[1];
 
 function sideList(){
+  if(tab==="me")return h("nav",{id:"nav"});
   const talk=tab==="cs"||tab==="iv",kind=tab==="today"?"code":tab,data=kind==="code"?S:S[kind];
   const mark=q=>q.done?(tab==="code"?(q.gaveUp?"– ":"✓ "):(q.ok?"✓ ":"✗ ")):"○ ";
   const item=q=>h("button",{"aria-current":cur[tab]===q.id?"true":null,onclick:()=>{document.body.classList.remove("list");open(q.id)}},
@@ -234,12 +241,12 @@ function sideList(){
 const openGroups=new Set();
 
 function header(){
-  for(const k of ["today","code","gr","cs","iv"])$("#tab-"+k).toggleAttribute("aria-current",tab===k);
+  for(const k of ["today","code","gr","cs","iv","me"])$("#tab-"+k).toggleAttribute("aria-current",tab===k);
   document.body.classList.toggle("code-tab",tab==="code"||tab==="gr");
   $("#list").textContent=tab==="gr"?"☰ 단원 목록":"☰ 문제 목록";
   $("#list").setAttribute("aria-expanded",document.body.classList.contains("list"));
   const p=S.progress;
-  $("#progress").textContent="오늘 "+p.done+" / "+p.total+" · "+p.day+"일차"+(tab==="code"&&view?" · "+view.title:tab==="gr"&&view?" · "+view.title:"");
+  $("#progress").textContent="오늘 "+p.done+" / "+p.total+" · 연속 "+p.streak+"일"+(tab==="code"&&view?" · "+view.title:tab==="gr"&&view?" · "+view.title:"");
 }
 
 /* C# 색 입히기. textarea 글자는 투명하게 두고 뒤의 pre 에 같은 글을 칠해 겹친다 */
@@ -313,13 +320,18 @@ function spec(x,isIo){
 /* 「틀 보기」: 눌러야 보이고 복사 단추는 없다 */
 function frameBox(text){
   const box=h("div",{});
-  const b=h("button",{id:"frame-open",onclick:()=>{const shut=!box.firstChild;box.replaceChildren(...(shut?[h("pre",{class:"frame"},highlight(text))]:[]));b.textContent=shut?"틀 숨기기":"틀 보기 (처음 몇 번만)"}},"틀 보기 (처음 몇 번만)");
+  const b=h("button",{id:"frame-open",onclick:()=>{const shut=!box.firstChild;
+    if(shut&&!view.check)api("frame",{kind:tab,id:view.id,task:tab==="gr"?task().id:undefined}).catch(()=>{});box.replaceChildren(...(shut?[h("pre",{class:"frame"},highlight(text))]:[]));b.textContent=shut?"틀 숨기기":"틀 보기 (처음 몇 번만)"}},"틀 보기 (처음 몇 번만)");
   return h("div",{class:"row",style:"display:block"},b,box);
 }
+const elapsed=from=>clock(Math.max(0,Math.round((Date.now()-from)/1000)));
+setInterval(()=>{const el=$("#limit");if(el&&view?.started)el.textContent=elapsed(view.started)},1000);
 function problemPane(){
   const v=view;
   return h("section",{id:"problem"},
-    h("h2",null,v.title),h("div",{class:"dim"},v.stage+"단계 · "+S.stages[v.stage-1]+(v.round>1?" · 다시 풀기":"")),
+    h("h2",null,v.title),h("div",{class:"dim"},v.stage+"단계 · "+S.stages[v.stage-1]+(v.round>1?" · 다시 풀기":"")+" · "+v.depth),
+    v.why?h("div",{class:"dim"},"나온 까닭: "+v.why):null,
+    v.depth==="섞기"&&v.started?h("div",{class:"dim"},"목표 "+v.minutes+"분 · 지난 시간 ",h("span",{id:"limit",class:"timer"},elapsed(v.started))):null,
     h("div",{class:"row"},
       h("select",{id:"mode","aria-label":"푸는 방식",value:io?"io":"fn",onchange:e=>{io=e.target.value==="io";store.set("mode",e.target.value);lastResult="";view.redrawn=true;$("#main").dataset.id="";redraw()}},
         h("option",{value:"fn",selected:!io},"함수형 (프로그래머스)"),h("option",{value:"io",selected:io},"입출력형 (직접 읽고 출력)"))),
@@ -447,17 +459,19 @@ function conceptPane(){
 }
 function unitPane(){
   const v=view,x=task();
-  return h("section",{id:"problem"},dots(),h("h2",null,v.title),
+  return h("section",{id:"problem"},v.check?h("div",{class:"dim"},"실력 확인 "+(S.checks.indexOf(v.id)+1)+" / "+S.checks.length+" · 모르면 여기서 끝내면 된다"):dots(),h("h2",null,v.title),
     h("p",{class:"big"},x.q),
     spec(x,x.kind==="io"),frameBox(x.frame),
     x.kind==="io"?x.cases.map(([input,out],i)=>[input?[h("h3",null,"입력 "+(i+1)),h("pre",null,input)]:null,h("h3",null,"이렇게 출력해야 한다"),h("pre",null,out)])
       :[h("h3",null,"이렇게 나와야 한다"),h("table",null,h("tr",null,x.params.map(([,n])=>h("th",null,n+" 에")),h("th",null,"return")),
           x.cases.map(([args,out])=>h("tr",null,args.map(a=>h("td",null,cell(a))),h("td",null,cell(out)))))],
     x.solution?h("details",{},h("summary",null,"정답 코드"),h("pre",null,x.solution)):null,
-    h("details",{},h("summary",null,"설명 다시 보기"),lesson(v)));
+    v.check?null:h("details",{},h("summary",null,"설명 다시 보기"),lesson(v)));
 }
 function unitFooter(){
   const v=view,x=task();
+  if(v.check)return h("footer",null,h("button",{id:"check-stop",onclick:()=>act(async()=>{await api("place",{id:v.id,skip:true});await goToday()})},"모르겠다, 여기까지"),h("span",{class:"sp"}),
+    h("button",{id:"run",class:"pri",title:"Ctrl+Enter",onclick:()=>runCode("run")},"채점"));
   return h("footer",null,
     h("button",{id:"prev",onclick:()=>moveStep(-1)},"← 이전"),
     x.solution?null:h("button",{id:"answer-open",onclick:e=>{if(twice(e.currentTarget,"한 번 더: 정답이 열리고 내일 복습한다"))act(async()=>{Object.assign(view,await api("gr/answer",{id:v.id,task:x.id}));await refresh()})}},"정답 보기"),
@@ -481,17 +495,53 @@ const itemTitle=(key,id)=>{if(id==="warmup")return "뼈대 직접 치기";const 
 const nextItem=()=>{if(!S.warm.done)return {key:"gr",label:"손풀기",id:"warmup"};for(const s of S.progress.steps){const i=s.items.find(i=>!i.done);if(i)return {key:s.key,label:s.label,id:i.id}}return null};
 const UNIT={gr:"단원",code:"문제",cs:"문항",iv:"문항"};
 function openItem(key,id){cur[key]=id;go(key)}
+async function goToday(){tab="today";view=null;S=await api("state");redraw()}
+/* 실력 확인: 문법 단원의 첫 문제를 설명 없이 짜 본다 */
+async function openCheck(id){
+  tab="gr";cur.gr=id;lastResult="";
+  view={...await api("gr/get",{id}),step:1,check:true};
+  redraw();
+}
+function runCheck(){
+  act(async()=>{
+    $("#result").replaceChildren(h("p",{class:"dim"},"컴파일하고 실행하는 중…"));
+    const v=view,r=await api("place",{id:v.id,code:$("#code").value});
+    showResult(r,"run");
+    if(r.verdict==="ok")offerNext(r.next?"아는 것으로 적었다. 다음 확인으로":"확인 끝. 아는 단원은 넘긴다",()=>r.next?openCheck(r.next):go("today"),false);
+    else offerNext("여기부터 배우면 된다",()=>go("today"),false);
+  });
+}
+async function openSkill(){
+  if(busy)return;
+  cancelNext();
+  const r=await api("skill");
+  tab="me";view=null;document.body.classList.remove("list");header();
+  const main=$("#main");main.className="lesson";main.dataset.id="";
+  const row=x=>h("div",{class:"skill"},h("span",null,x.name),
+    h("div",{class:"bars",role:"img","aria-label":r.levels[x.level]},[1,2,3].map(n=>h("i",{class:x.level>=n?"on":""}))),
+    h("span",{class:"dim"},r.levels[x.level]+(x.level>x.was?" · ▲ "+(x.level-x.was):x.level<x.was?" · ▼ "+(x.was-x.level):"")));
+  main.replaceChildren(sideList(),h("div",{class:"page"},h("h2",null,"내 실력"),
+    h("div",{class:"dim"},"단계: "+r.levels.join(" → ")+" · ▲▼ 는 "+r.since+" 기록과 비교"),
+    r.areas.map(a=>{
+      const seen=a.topics.filter(x=>x.level||x.was),rest=a.topics.filter(x=>!x.level&&!x.was);
+      return [h("h3",null,a.name+" · 다음 목표: "+a.goal),seen.map(row),rest.length?h("details",{},h("summary",{class:"dim"},"아직 처음인 주제 "+rest.length+"개"),rest.map(row)):null];
+    })));
+  drawAsk();
+}
 function todayPane(){
   const p=S.progress,next=nextItem(),percent=p.total?Math.round(p.done/p.total*100):0;
   return h("div",{class:"page"},
-    h("div",{class:"dim"},p.date+" · "+S.gr.all.length+"일 계획 "+p.day+"일차 · 연속 "+p.streak+"일"),
+    h("div",{class:"dim"},p.date+" · 연속 "+p.streak+"일 · 쉰 날이 있어도 진도는 그대로다"),
+    S.placed?null:h("div",{class:"step"},h("h3",null,"실력 확인: 이미 아는 단원은 넘긴다 (짧은 문제 최대 "+S.checks.length+"개)"),h("div",{class:"row"},
+      h("button",{id:"check-start",class:"pri",onclick:()=>openCheck(S.checks[0])},"확인하기"),
+      h("button",{id:"check-skip",onclick:async()=>{await api("place",{skip:true});await goToday()}},"건너뛰기"))),
     h("h2",null,p.complete?"✓ 오늘 분량을 다 채웠다":"오늘 분량 "+p.done+" / "+p.total),
     h("div",{class:"meter",role:"progressbar","aria-valuenow":percent},h("i",{style:"width:"+percent+"%"})),
     next?h("div",{class:"row"},h("button",{id:"continue",class:"pri cta",onclick:()=>openItem(next.key,next.id)},(p.done?"이어서 하기":"시작하기")+" → "+next.label+" · "+itemTitle(next.key,next.id))):
       h("p",{class:"big"},"내일 다시 열면 다음 분량이 준비된다. 더 하고 싶으면 위 탭에서 고른다."),
     h("div",{class:"step"},h("h3",null,"손풀기: using · class · Main 직접 치기"+(S.warm.done?" ✓":"")),h("button",{id:"warmup",onclick:()=>openItem("gr","warmup")},(S.warm.done?"✓ ":"○ ")+"빈 화면에서 뼈대 한 번 치기")),
     h("div",{class:"steps"},p.steps.map((s,n)=>h("div",{class:"step"},h("h3",null,"①②③④"[n]+" "+s.label+" "+s.items.length+UNIT[s.key]+" · "+s.items.filter(i=>i.done).length+" / "+s.items.length+(s.items.length&&s.items.every(i=>i.done)?" ✓":"")),
-      s.items.length?s.items.map(i=>h("button",{onclick:()=>openItem(s.key,i.id)},(i.done?"✓ ":"○ ")+itemTitle(s.key,i.id)+(i.io?" (입출력형)":""))):h("div",{class:"dim"},"새로 풀 것이 없다. 복습 차례가 오면 다시 나온다.")))),
+      s.items.length?s.items.map(i=>[h("button",{onclick:()=>openItem(s.key,i.id)},(i.done?"✓ ":"○ ")+itemTitle(s.key,i.id)+(i.depth&&i.depth!=="기본"?" ("+i.depth+")":"")),i.why?h("div",{class:"why"},i.why):null]):h("div",{class:"dim"},"새로 풀 것이 없다. 복습 차례가 오면 다시 나온다.")))),
     h("h3",null,"최근 2주"),
     h("div",{class:"cal"},p.calendar.map(c=>h("span",{class:(c.done?"on":"")+(c.date===p.date?" now":""),title:c.date+(c.done?" 다 채움":"")},String(+c.date.slice(8))))),
     h("div",{class:"row"},h("label",null,"하루 분량 ",h("select",{id:"amount",onchange:async e=>{S=await api("settings",{amount:e.target.value});redraw()}},
@@ -576,6 +626,7 @@ function runUnit(){
   });
 }
 function runCode(mode){
+  if(view?.check){runCheck();return}
   if(tab==="gr"){if(view?.tasks&&view.step>=1)runUnit();return}
   act(async()=>{
     $("#result").replaceChildren(h("p",{class:"dim"},"컴파일하고 실행하는 중…"));
@@ -609,20 +660,23 @@ function csPane(){
   const v=view,set=tab,iv=set==="iv",key=(iv?"iv:":"answer:")+v.id+":"+v.round;
   const ans=h("textarea",{id:"answer",value:store.get(key,""),placeholder:"면접에서 말하듯 내 말로 먼저 적는다",
     oninput:e=>{store.set(key,e.target.value);if(iv)startClock()}});
-  const send=name=>act(async()=>{
+  const send=(name,follow)=>act(async()=>{
     if(ans.value.trim().length<2){$("#cs-result").replaceChildren(h("p",{class:"bad"},"먼저 답을 적는다. 모르면 아는 낱말이라도 적는다."));return}
     if(name==="cs/grade")$("#cs-result").replaceChildren(h("p",{class:"dim"},"Claude 가 읽는 중…"));
     clearInterval(ticking);ticking=0;
-    const id=v.id,next=await api(name,{id,set,text:ans.value});
-    if(view.id===id&&tab===set){view=next;redraw()}
+    const id=v.id,next=await api(name,{id,set,text:ans.value,follow});
+    if(view.id===id&&tab===set){view={...next,deeper:follow};redraw()}
   });
+  const deeper=v.deeper;
   return h("section",{id:"cs-pane"},
-    h("div",{class:"dim"},v.topic+(v.round>1?" · 복습":"")),h("h2",null,v.q),
+    h("div",{class:"dim"},v.topic+(v.round>1?" · 복습":"")+(deeper?" · 심화":"")),h("h2",null,deeper?v.follow:v.q),
+    v.why&&!v.done?h("div",{class:"dim"},"나온 까닭: "+v.why):null,
     v.hints.map((t,i)=>h("div",{class:"hint"},`힌트 ${i+1} · ${t}`)),
     iv?h("div",{class:"dim"},"답한 시간 ",h("span",{id:"timer",class:"timer"},"0:00")," · 1분 30초 안이 알맞다"):null,ans,
     h("div",{class:"row"},
       v.hintTotal?h("button",{id:"cs-hint",disabled:v.hints.length>=v.hintTotal,onclick:()=>act(async()=>{view=await api("cs/hint",{id:v.id,set});redraw()})},`힌트 ${v.hints.length}/${v.hintTotal}`):null,
-      h("button",{id:"cs-grade",class:"pri",onclick:()=>send("cs/grade")},iv?"피드백 받기":"채점받기"),
+      h("button",{id:"cs-grade",class:"pri",onclick:()=>send("cs/grade",deeper)},iv?"피드백 받기":"채점받기"),
+      v.follow&&!deeper&&(iv||v.verdict==="맞음")?h("button",{id:"cs-follow",onclick:()=>{view={...v,deeper:true};store.set(key,"");redraw()}},"꼬리 질문 답하기"):null,
       h("button",{id:"cs-reveal",onclick:()=>send("cs/reveal")},iv?"답 뼈대 보기":"모범 답만 보기")),
     h("div",{id:"cs-result","aria-live":"polite"},
       v.review?h("div",{class:"hint"},h("p",null,v.review)):null,
@@ -632,7 +686,7 @@ function csPane(){
           h("button",{id:"mark-ok",onclick:()=>mark(true)},iv?"막힘없이 말했다":"맞았다"),
           h("button",{id:"mark-no",onclick:()=>mark(false)},iv?"다시 연습할 것":"틀렸거나 빠진 게 있다"))]:null));
 }
-function mark(ok){act(async()=>{const review=view.review,was=isDone();view={...await api("cs/mark",{id:view.id,set:tab,ok}),review};await finished(was)})}
+function mark(ok){act(async()=>{const {review,deeper}=view,was=isDone();view={...await api("cs/mark",{id:view.id,set:tab,ok}),review,deeper};await finished(was)})}
 
 /* 다시 그려도 적던 글, 실행 결과, 추가한 케이스는 남긴다 */
 function redraw(){
@@ -667,7 +721,7 @@ async function open(id){
   cancelNext();
   cur[tab]=id;lastResult="";
   view=await api(tab==="code"?"problem":tab==="gr"?"gr/get":"cs/get",{id,set:tab});
-  if(tab==="gr"){const left=view.tasks.findIndex(t=>!t.passed);view.step=id==="warmup"?1:view.tasks.some(t=>t.passed)&&left>=0?left+1:0}
+  if(tab==="gr"){const left=view.tasks.findIndex(t=>!t.passed);view.step=id==="warmup"?1:view.tasks.some(t=>t.passed)&&left>=0?left+1:view.level>=2?1:0}
   if(tab==="code")io=!!S.progress.steps[1].items.find(i=>i.id===id)?.io||store.get("mode","fn")==="io";
   redraw();
 }
@@ -682,6 +736,7 @@ async function go(k){
   const id=cur[k]||(list.find(q=>!q.done)||list[0])?.id;
   if(id)await open(id);else redraw();
 }
+$("#tab-me").addEventListener("click",openSkill);
 $("#tab-today").addEventListener("click",()=>go("today"));
 $("#quit").addEventListener("click",async e=>{
   if(!twice(e.currentTarget,"한 번 더: 끈다"))return;
