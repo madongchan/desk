@@ -12,15 +12,15 @@ const core = require('../tools/kote/core.js');
 const { PROBLEMS } = require('../tools/kote/problems.js');
 const { CS } = require('../tools/kote/cs.js');
 const { INTERVIEW } = require('../tools/kote/interview.js');
-const { UNITS } = require('../tools/kote/grammar.js');
+const { UNITS, WARMUP } = require('../tools/kote/grammar.js');
 const plan = require('../tools/kote/plan.js');
 const io = require('../tools/kote/io.js');
-const { createServer, judge } = require('../tools/kote/server.js');
+const { createServer, judge, usingTips, cleanAnswer } = require('../tools/kote/server.js');
 
 // 문제·질문 묶음
 assert.ok(PROBLEMS.length >= 30 && CS.length >= 60);
 for (const list of [PROBLEMS, CS]) assert.strictEqual(new Set(list.map(q => q.id)).size, list.length, 'id 가 겹치지 않는다');
-assert.ok(PROBLEMS.every(q => q.hints.length === 4 && q.ex.length && q.tests.length));
+assert.ok(PROBLEMS.every(q => q.hints.length === 3 && q.ex.length && q.tests.length));
 
 // 진행 규칙: 힌트 없이 3번 이어 풀면 다음 단계
 let s = core.fresh();
@@ -64,6 +64,15 @@ assert.strictEqual(judge(out([1, 2], '찍어 본 값\n'), [1, 2]).log, '찍어 �
 assert.strictEqual(judge(out(3), 4).verdict, 'wrong');
 assert.strictEqual(judge({ code: 1, out: '', why: 'time' }, 4).verdict, 'time');
 assert.strictEqual(judge({ code: 0, out: '', why: '' }, 4).verdict, 'runtime');
+
+// using 이 빠진 컴파일 오류는 어떤 줄이 필요한지 알려 준다
+assert.ok(usingTips(["Solution.cs(3,9): error CS0246: 'List<>' 형식 또는 네임스페이스 이름을 찾을 수 없습니다."])[0].includes('using System.Collections.Generic;'));
+assert.ok(usingTips(["Solution.cs(3,9): error CS1061: 'int[]'에는 'Sum'에 대한 정의가 포함되어 있지 않습니다."])[0].includes('using System.Linq;'));
+assert.ok(usingTips(["Solution.cs(3,9): error CS0103: 'Console' 이름이 현재 컨텍스트에 없습니다."])[0].includes('using System;'));
+assert.strictEqual(usingTips(["Solution.cs(3,9): error CS1002: ;이 필요합니다."]).length, 0);
+// 물어보기 답: 문제 푸는 중의 완성 코드는 가리고 주석은 지운다
+assert.strictEqual(cleanAnswer('```csharp\npublic int solution(int n) {\n}\n```', true), '(완성 코드는 가렸다)');
+assert.strictEqual(cleanAnswer('```\nint a = 1; // 설명\n```', false), '```\nint a = 1;\n```');
 
 // 입출력형: 같은 문제를 입력 글과 출력 글로 바꾼다
 assert.strictEqual(io.toStdin([['int[]', 'a'], ['int', 'k']], [[1, 2], 3]), '2\n1 2\n3');
@@ -155,7 +164,7 @@ const server = createServer().listen(0, '127.0.0.1', async () => {
     assert.strictEqual(view.hints.length, 1);
     view = JSON.parse((await api('giveup', { id })).text);
     assert.ok(view.solution.includes('class Solution'));
-    assert.ok(view.template.includes('answer') && view.params.length);
+    assert.ok(view.frame.includes('solution(') && view.ioFrame.includes('Main') && view.params.length);
 
     assert.strictEqual(state.iv.today.length, 1);
     assert.strictEqual(state.iv.all.length, INTERVIEW.length + 1);
@@ -176,8 +185,12 @@ const server = createServer().listen(0, '127.0.0.1', async () => {
     assert.strictEqual(state.gr.today.length, 1);
     const unit = { id: state.gr.today[0].id };
     let gr = JSON.parse((await api('gr/get', unit)).text);
-    assert.ok(gr.tasks.every(t => t.solution === null && t.template.includes('___')));
-    assert.strictEqual((await api('gr/run', { ...unit, task: gr.tasks[0].id, code: gr.tasks[0].template })).status, 400);
+    assert.ok(gr.tasks.every(t => t.solution === null && t.frame.includes('class ') && !t.template));
+    assert.strictEqual(state.warm.done, false);
+    const warm = JSON.parse((await api('gr/get', { id: 'warmup' })).text);
+    assert.ok(warm.tasks.length === 1 && WARMUP.tasks.some(t => t.id === warm.tasks[0].id));
+    assert.ok(JSON.parse((await api('gr/answer', { id: 'warmup', task: warm.tasks[0].id })).text).tasks[0].solution);
+    assert.strictEqual((await api('ask', { kind: 'gr', question: ' ' })).status, 400);
     gr = JSON.parse((await api('gr/answer', { ...unit, task: gr.tasks[0].id })).text);
     assert.ok(gr.tasks[0].solution && gr.due && !gr.done);
     assert.strictEqual(JSON.parse((await api('gr/sheet', {})).text).units.length, UNITS.length);

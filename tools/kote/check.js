@@ -2,7 +2,8 @@
 'use strict';
 const { PROBLEMS } = require('./problems.js');
 const { CS } = require('./cs.js');
-const { UNITS, RELATED } = require('./grammar.js');
+const { UNITS, RELATED, WARMUP } = require('./grammar.js');
+const { INTERVIEW } = require('./interview.js');
 const { grade, gradeIo, runExample } = require('./server.js');
 const io = require('./io.js');
 
@@ -36,19 +37,20 @@ public class Program {
   console.log(`문제 ${PROBLEMS.length}개 중 실패 ${bad.length}개, CS 질문 ${CS.length}개`);
   if (bad.length) process.exitCode = 1;
 
-  // 문법: 예제는 돌아가며 출력이 있고, 정답은 통과하고, 빈칸 틀은 그대로는 통과하지 않는다
+  // 문법: 예제는 돌아가며 출력이 있고, 정답은 통과하고, 빈 뼈대는 통과하지 않는다
   const wrong = [];
-  for (const u of UNITS) {
-    const e = await runExample(u.example, u.stdin);
-    if (e.verdict !== 'ok' || e.log !== u.output) wrong.push(u.id + ' 예제 출력이 적어 둔 것과 다르다 ' + JSON.stringify(e));
+  for (const u of [...UNITS, WARMUP]) {
+    if (u.example) {
+      const e = await runExample(u.example, u.stdin);
+      if (e.verdict !== 'ok' || e.log !== u.output) wrong.push(u.id + ' 예제 출력이 적어 둔 것과 다르다 ' + JSON.stringify(e));
+      if (!u.trace?.length || u.trace.some(r => r.length !== u.trace[0].length)) wrong.push(u.id + ' 과정 표의 칸 수가 다르다');
+    }
     for (const x of u.tasks) {
       const q = { ...x, ex: x.cases, tests: [] };
       const run = code => x.kind === 'io' ? gradeIo(code, x.cases) : grade(q, code, 'run');
       const r = await run(x.sol);
-      const blanks = x.template.split('___').length - 1;
-      if (x.tips.length ? x.tips.length !== blanks : !x.id.endsWith('-1')) wrong.push(x.id + ' 빈칸 설명 수가 다르다');
       if (r.verdict !== 'ok') wrong.push(x.id + ' 정답 ' + JSON.stringify(r));
-      if (!x.template.includes('___') || (await run(x.template)).verdict === 'ok') wrong.push(x.id + ' 빈칸 없음');
+      if (!x.frame || (await run(x.frame)).verdict === 'ok') wrong.push(x.id + ' 뼈대만으로 통과한다');
     }
     console.log('문법 ' + u.id);
   }
@@ -56,6 +58,14 @@ public class Program {
     if (!PROBLEMS.some(q => q.id === id) || units.some(n => !UNITS.some(u => u.id === n))) wrong.push(id + ' 연결이 틀렸다');
   }
   for (const q of PROBLEMS) if (!RELATED[q.id]) wrong.push(q.id + ' 관련 문법 없음');
+  // 화면에 보이는 코드에는 주석이 없고, 문법에는 빈칸이 없다
+  const screen = [
+    ...PROBLEMS.map(q => [q.id, [q.desc, q.sol, q.template, ...q.hints].join('\n')]),
+    ...[...UNITS, WARMUP].map(u => [u.id, [u.when, u.example, u.sheet, u.mistake, JSON.stringify(u.trace), ...u.tasks.flatMap(x => [x.q, x.sol, x.frame])].join('\n')]),
+    ...[...CS, ...INTERVIEW].map(q => [q.id, [q.q, q.a, ...(q.hints || [])].join('\n')])
+  ];
+  for (const [id, text] of screen) if (/(^|[^:])\/\/|\/\*/.test(text)) wrong.push(id + ' 화면 코드에 주석이 있다');
+  for (const u of [...UNITS, WARMUP]) if (/__|«|»/.test(JSON.stringify(u))) wrong.push(u.id + ' 빈칸 표시가 남았다');
   wrong.forEach(w => console.log('FAIL ' + w));
   console.log(`문법 ${UNITS.length}단원, 문제 ${UNITS.reduce((n, u) => n + u.tasks.length, 0)}개 중 실패 ${wrong.length}개`);
   if (wrong.length) process.exitCode = 1;
