@@ -233,6 +233,7 @@ select.in{padding-right:24px}
 .qmodal.tabset{display:grid;gap:8px;padding:14px;width:min(380px,100%);max-height:80vh;overflow:auto;background:var(--win);border:.5px solid var(--line);border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.35)}.tsrow{align-items:center;gap:8px}
 @media (min-width:721px){.sheet.note{width:min(580px,48vw)}body:has(.sheet.note) #scroll{padding-right:calc(min(580px,48vw) + 24px)}}
 .page:has(.jobs){max-width:1600px}
+.page:has(.jobs .kanban){max-width:none}
 .jobs{display:grid;gap:22px}
 .jg{display:grid}
 .jg>h3{display:flex;gap:9px;align-items:center;margin:0;padding:0 14px 8px;font-size:17px;border-bottom:2px solid var(--line)}
@@ -1589,7 +1590,7 @@ const HELP={
     {t:"근태",x:"야근, 휴가, 택시비, 급여를 기록한다.\n\n맨 위 숫자는 이번 달 야근 시간, 못 받은 택시비, 휴가, 남은 연차다.",sel:".kpis"},
     {t:"근태 기록",x:"유형(야근·연차·반차 등)을 고르고 날짜와 시간을 넣어 「저장」한다.\n\n택시비를 받으면 아래 기록에서 「받음」을 누른다.\n\n급여는 가려져 있다. 「보기」를 누를 때만 불러오고 기기에 저장하지 않는다.",card:"근태 기록"}],
   job:[
-    {t:"커리어",x:"공고가 들어와서 제출할 때까지를 다룬다.\n\n순서: 공고(위쪽 「공고」 탭) → 지원 현황 → 제출 → 지원처 시트에 기록\n지원처는 「+ 지원처 추가」를 눌러 넣고, 아래 단계별 표에서 본다.\n\n지원 현황은 단계별로 묶은 표다(회사, 직무, 지원일, 지난 날짜, 마감). 불합격·보류는 「펼치기」로 연다. 「칸판」으로 바꾸면 단계별 칸이 나온다.",sel:"#page"},
+    {t:"커리어",x:"공고가 들어와서 제출할 때까지를 다룬다.\n\n순서: 공고(위쪽 「공고」 탭) → 지원 현황 → 제출 → 지원처 시트에 기록\n지원처는 「+ 지원처 추가」를 눌러 넣고, 아래 칸판에서 본다.\n\n지원 현황은 단계별 칸이 있는 칸판이다. 「표」로 바꾸면 단계별로 묶은 표가 나온다(회사, 직무, 지원일, 지난 날짜, 마감). 표에서 불합격·보류는 「펼치기」로 연다.",sel:"#page"},
     {t:"지원 현황",x:"「칸판」에서는 지원처 카드를 끌어 단계를 옮긴다.\n관심 → 서류 준비 → 지원 완료 → 과제/코테 → 면접 → 합격 · 불합격\n(과제와 코딩테스트는 회사마다 둘 중 하나라 한 단계로 둔다)\n\n내기 전 지원처에는 마감까지 남은 날(D-day)이 붙는다.\n카드를 누르면 지원처 시트가 열린다.\n\n「공고」 탭 「공고 메일」의 「지원처로」를 누르면 메일 제목으로 새 지원처를 바로 만든다.",card:"지원 현황"},
     {t:"지원처 시트",x:"카드를 누르면 지원처 시트가 열린다. 어디에 무엇으로 냈는지를 남기는 곳이다.\n\n지원 경로 · 공고 링크 · 지원서 주소(지원서를 다시 보거나 고치는 페이지)\n낸 서류 · 희망 연봉 · 자기소개서 문항\n\n게임잡 · 사람인 · 잡코리아 공고 링크가 있으면 공고 본문과 그림을 저절로 보관한다. 맨 아래 「공고 원문」을 펼치면 공고가 내려가도 다시 볼 수 있다.\n왼쪽 가운데 손잡이를 끌면 창이 넓어진다.",sel:".sheet",go:()=>{const x=(S.data.jobs||[])[0];if(x)S.sel={kind:"jobs",id:x.id}}}],
   pf:[
@@ -2145,8 +2146,7 @@ function jobBoard(js){
 }
 function jobsCard(){
   const js=S.data.jobs||[];
-  // 저장 이름을 새로 둔다. 예전에 칸판을 골랐던 브라우저도 새 표를 한 번 보게 된다
-  const board=ls.get("desk:jobView","table")==="board";
+  const board=ls.get("desk:jobView","board")==="board";
   return card("지원 현황",{cls:"jobs",icon:"star",count:`진행 ${js.filter(j=>jobBucket(j)!=="done").length}곳`,right:h("div",{class:"row"},
       h("button",{class:"btn pri sm","aria-expanded":String(!!S.jobAdd),onclick:()=>{S.jobAdd=!S.jobAdd;render();if(S.jobAdd){const el=$("#j-u");el&&el.focus()}}},S.jobAdd?"닫기":"+ 지원처 추가"),
       h("div",{class:"seg",role:"group","aria-label":"지원 현황 보기"},[["table","표"],["board","칸판"]].map(([k,n])=>h("button",{"aria-pressed":String(board===(k==="board")),onclick:()=>{ls.set("desk:jobView",k);render()}},n))))},
