@@ -422,7 +422,7 @@ function overview(s) {
   const talk = (k, list) => {
     const row = q => {
       const r = k.p[q.id] || {};
-      return { id: q.id, topic: q.topic, q: q.q, done: !!r.done, ok: !!r.ok, round: r.round || 1 };
+      return { id: q.id, topic: q.topic || q.group, q: q.q || q.title, done: !!r.done, ok: !!r.ok, round: r.round || 1 };
     };
     return { today: k.day.ids.map(id => row(list.find(q => q.id === id))).filter(Boolean), all: list.map(row) };
   };

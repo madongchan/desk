@@ -109,9 +109,9 @@ function report(s, lists, date) {
   const base = days.filter(d => d <= core.addDays(date, -7)).pop() || days[0];
   const was = s.history?.[base] || {};
   const area = (key, name, entries) => {
-    const topics = entries.map(([id, title]) => ({ name: title, level: lv[key][id], was: was[key]?.[id] || 0 }));
+    const topics = entries.map(([id, title]) => ({ id, name: title, level: lv[key][id], was: was[key]?.[id] || 0 }));
     const goal = topics.find(t => t.level < 2) || topics.find(t => t.level < 3);
-    return { name, topics, goal: goal ? `「${goal.name}」 ${LEVELS[goal.level]} → ${LEVELS[goal.level + 1]}` : '모든 주제가 빠르고 정확이다' };
+    return { key, name, topics, goal: goal ? `「${goal.name}」 ${LEVELS[goal.level]} → ${LEVELS[goal.level + 1]}` : '모든 주제가 빠르고 정확이다' };
   };
   return {
     levels: LEVELS, since: base || date,
