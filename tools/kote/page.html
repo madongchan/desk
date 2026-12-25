@@ -204,7 +204,7 @@ body.asking #ask{display:flex;flex-direction:column;min-height:0;border-left:1px
   <div class="bar"><span id="ask-about">물어보기</span><button id="ask-close" aria-label="물어보기 닫기">✕</button></div>
   <div id="ask-log" aria-live="polite"></div>
   <div id="ask-form">
-    <textarea id="ask-q" placeholder="헷갈리는 것을 그대로 적는다. 예: for 의 가운데 칸이 뭐야? (Ctrl+Enter 로 보내기)" aria-label="질문"></textarea>
+    <textarea id="ask-q" placeholder="헷갈리는 것을 그대로 적는다. 예: for 의 가운데 칸이 뭐야? (Enter 보내기, Shift+Enter 줄바꿈)" aria-label="질문"></textarea>
     <div class="row"><button id="ask-easy">더 쉽게 설명해 줘</button><span style="flex:1"></span><button id="ask-send">보내기</button></div>
   </div>
 </aside>
@@ -990,7 +990,7 @@ $("#ask-open").addEventListener("click",()=>{store.set("ask",store.get("ask","0"
 const sendAsk=()=>{const q=$("#ask-q").value;if(!asking){$("#ask-q").value="";ask(q)}};
 $("#ask-send").addEventListener("click",sendAsk);
 $("#ask-easy").addEventListener("click",()=>ask(view&&!home()?"지금 보는 것을 더 간단하게 설명해 줘.":"오늘 무엇부터 하면 되는지 쉽게 알려 줘."));
-$("#ask-q").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();sendAsk()}});
+$("#ask-q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();sendAsk()}});
 $("#list").addEventListener("click",()=>{document.body.classList.toggle("list");header()});
 addEventListener("keydown",e=>{if(e.key==="Escape"){document.body.classList.remove("list");$("#more").open=false;if($("#ask").contains(e.target))$("#ask-close").click();if(S)header()}});
 resume().catch(()=>go("today")).catch(e=>$("#main").replaceChildren(h("section",null,h("p",{class:"bad"},e.message))));
