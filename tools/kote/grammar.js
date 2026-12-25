@@ -1435,7 +1435,19 @@ const RELATED = {
   ranking: ['order', 'tuple'], votes: ['dict'], pair: ['hashset'], anagram: ['char', 'sort'], meeting: ['hashset'],
   bracket: ['stack'], undo: ['stack', 'long'], queue: ['queue', 'split'], taller: ['stack'], circle: ['queue'],
   three: ['flow', 'number'], subset: ['backtrack', 'recursion'], island: ['grid', 'dfs'], maze: ['grid', 'bfs'], infect: ['dfs', 'bfs'],
-  coins: ['math', 'flow'], rooms: ['sort'], stairs: ['dp'], loot: ['dp'], mincoin: ['dp']
+  coins: ['math', 'flow'], rooms: ['sort'], stairs: ['dp'], loot: ['dp'], mincoin: ['dp'],
+  heal: ['math', 'flow'], parity: ['flow'], timeconv: ['math', 'array'], armor: ['math'], rank: ['flow'],
+  passcount: ['flow', 'array'], table: ['array', 'flow'], minmax: ['array', 'linq'], average: ['long', 'array'], digits: ['number', 'flow'],
+  streak: ['flow', 'array'], shop: ['flow'], countdown: ['array', 'string'], split: ['number', 'flow'], reverse: ['string', 'char'],
+  vowel: ['char', 'linq'], nickname: ['string'], second: ['array', 'flow'], compact: ['array'], caesar: ['char'],
+  move: ['char', 'flow'], board: ['grid', 'flow'], longword: ['split', 'string'], mask: ['string'], window: ['twopointer', 'long'],
+  turnmap: ['grid', 'char'], mines: ['grid'], tictactoe: ['string', 'list'], scoreset: ['sort', 'linq'], kth: ['sort'],
+  first: ['dict', 'char'], stack: ['dict', 'order'], dup: ['hashset'], ping: ['sort'], jobbest: ['dict', 'order'],
+  closest: ['sort'], decode: ['dict', 'char'], idfix: ['dict'], wordgroup: ['hashset', 'sort'], atmost: ['binary'],
+  bubbles: ['stack', 'builder'], keys: ['builder', 'stack'], 'rooms-back': ['stack'], depth: ['stack', 'char'], monsterline: ['queue', 'tuple'],
+  recent: ['queue'], postfix: ['stack', 'parse'], warehouse: ['stack'], paint: ['grid', 'dfs'], area: ['grid', 'dfs'],
+  intro: ['bfs', 'queue'], portal: ['bfs', 'dict'], teams: ['recursion', 'backtrack'], paths: ['backtrack', 'grid'], share: ['sort', 'twopointer'],
+  waitsum: ['sort', 'long'], minpower: ['binary', 'long'], goldpath: ['dp', 'grid'], toll: ['dp'], hotstreak: ['dp', 'long']
 };
 
 module.exports = { UNITS, RELATED };
